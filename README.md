@@ -246,10 +246,13 @@ npm test          # 63 passed
 
 The repository is hosted at **https://github.com/xztka49-bit/Footy**.
 
-* **CI** (`.github/workflows/ci.yml`) — runs `npm run typecheck` and `npm test` on every push.
-* **GitHub Pages** (`.github/workflows/deploy-pages.yml`) — builds `dist/` and publishes it; the app is served from
+* **CI** — runs `npm run typecheck` and `npm test` on every push. The workflow file lives at
+  `.github/workflows/ci.yml` (add it from the GitHub UI: *Add file → Create new file*, path `.github/workflows/ci.yml`).
+* **GitHub Pages** — `.github/workflows/deploy-pages.yml` builds `dist/` and publishes it; the app is then served from
   **https://xztka49-bit.github.io/Footy/**. `vite.config.ts` uses `base: './'`, so the same build also works from
   any sub-path or a local file server.
 * Enable it once in the repository settings: **Settings → Pages → Source: GitHub Actions**.
+* If you push with a token that has no `workflow` scope, GitHub refuses workflow files — add them through the
+  web editor, or use a token with the `workflow` scope.
 * `.env.local` (Firebase web config) is **git-ignored**; `.env.example` documents the public variables. Admin or
   service-account keys are never part of the frontend or the repository.
