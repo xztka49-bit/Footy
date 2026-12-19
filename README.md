@@ -2,7 +2,7 @@
 
 A complete browser football career simulator built from the *Football Game Master* spec:
 **Career Mode** (player life), **Club Mode** (club manager) and **Career Club Mode** (player + club owner),
-a 2002→2026 world of 5 leagues / 96 clubs / 1,893 players / 30 exclusive skills / 32 agents,
+a 2002→2026 world of 10 leagues (5 tier-1 + 5 tier-2) / 190 clubs / 3,776 players / 30 exclusive skills / 32 agents,
 day-skip simulation, a £ GBP economy, and optional Firebase (Auth + Firestore) cloud saves.
 
 Stack: Vite 6 · React 18 · TypeScript 5.8 · react-router 6 · zustand 5 · Firebase 11 · vitest 3.
@@ -23,9 +23,10 @@ npm run dev                    # http://localhost:5173
 | `npm run build` | `tsc --noEmit` + production bundle into `dist/` |
 | `npm run preview` | Serve `dist/` on port 4173 |
 | `npm run typecheck` | Type check only |
-| `npm test` | 54 engine + integration tests (vitest) |
+| `npm test` | 63 engine + integration tests (vitest) |
 | `npm run build:seed` | Rebuild `src/data/seed.generated.json` from `src/data/seed-source.json` |
 | `npm run seed:firestore` | Upsert the normalized seed into Firestore (Admin SDK) |
+| `npm run publish:pages` | Build the app and sync `dist/` into `docs/` for GitHub Pages |
 
 **Security:** only the public *web* config lives in `.env.local` (`VITE_FIREBASE_*`, prefixed `VITE_` so they are
 shipped to the browser by design). Never put a service-account key, Admin SDK credential or private key in
@@ -97,7 +98,7 @@ shipped to the browser by design). Never put a service-account key, Admin SDK cr
 Raw JSON → `buildSeed()` (OCR fixes, club↔league overrides, alias merges, squad fillers, generated clubs demoted to
 `<league>2`, agents, audit) → `src/data/seed.generated.json` (also built at runtime).
 
-Current audit: **1,893 players · 96 clubs · 5 leagues · 30 skills · 32 agents · 54 auto-fixes · 12 manual checklist items.**
+Current audit: **3,776 players (786 curated) · 190 clubs · 10 leagues · 30 skills · 32 agents · 140 auto-fixes · 16 manual checklist items.**
 
 ---
 
@@ -110,12 +111,14 @@ src/
   firebase/    client.ts (env config, init, auth, cloud save helpers), seedFirestore.ts, seedRunner.ts
   state/       store.ts — zustand store, mutate() → structuredClone → engine → persist
   ui/          Landing, GameShell + 12 panels (Dashboard, Squad, Lineup, Player, Skills, Transfers,
-               Tables, News, History, Finance, Seed & Data, Settings), TriggerModals
+               Tables, News, History, Finance, Seed & Data, Settings), TriggerModals,
+               InstallGuide (Add to Home Screen button + guide modal)
   i18n/        English + Myanmar labels
   data/        seed-source.json (raw upload), seed.generated.json (normalized)
-scripts/       build-seed.mjs, seed-firestore.mjs
+public/        icons/ (apple-touch-icon, PWA + favicon PNGs), manifest.json, sw.js
+scripts/       build-seed.mjs, seed-firestore.mjs, publish-pages.mjs
 functions/     Cloud Functions: seedFirestore, grantSeedAdmin (asia-southeast1)
-tests/         engines.test.ts (42), save.test.ts (12)
+tests/         engines.test.ts (51), save.test.ts (12)
 firestore.rules · firestore.indexes.json · firebase.json
 ```
 
@@ -128,9 +131,9 @@ Collections (`COLLECTIONS` in `src/firebase/client.ts`):
 | Collection | Doc id | Contents | Access |
 | --- | --- | --- | --- |
 | `meta` | `seed` | seed version, counts, timestamp | read: signed-in · write: `seedAdmin` |
-| `leagues` | league id | 5 leagues, format history, prize tables | read: signed-in · write: `seedAdmin` |
-| `clubs` | club id | 96 clubs (incl. `isGenerated`) | read: signed-in · write: `seedAdmin` |
-| `players` | player id | 1,893 players, 22 abilities, class tier | read: signed-in · write: `seedAdmin` |
+| `leagues` | league id | 10 leagues (5 tier-1 + 5 tier-2), format history, prize tables | read: signed-in · write: `seedAdmin` |
+| `clubs` | club id | 190 clubs (incl. `isGenerated`) | read: signed-in · write: `seedAdmin` |
+| `players` | player id | 3,776 players (786 curated + 2,990 generated), 22 abilities, class tier | read: signed-in · write: `seedAdmin` |
 | `skills` | skill id | 30 exclusive skills, levels, costs | read: signed-in · write: `seedAdmin` |
 | `agents` | agent id | 20 named + 12 generated | read: signed-in · write: `seedAdmin` |
 | `economy` | `tables` | GBP constants, wage/valuation curves | read: signed-in · write: `seedAdmin` |
@@ -242,17 +245,71 @@ npm test          # 63 passed
 
 ---
 
-## 9. GitHub & hosting
+## 9. Add to Home Screen (PWA)
+
+Footy Master installs on iPhone, iPad and Android as a standalone app: its own icon, no browser
+bars, and it launches offline.
+
+**Live URL → https://xztka49-bit.github.io/Footy/**
+
+### What is shipped
+
+| File | Purpose |
+| --- | --- |
+| `public/icons/apple-touch-icon.png` | 180×180 iOS Home Screen icon (trophy shield + football crest) |
+| `public/icons/icon-192.png`, `icon-512.png` | PWA icons (`purpose: any`) |
+| `public/icons/maskable-512.png` | Android adaptive icon (`purpose: maskable`, full-bleed safe zone) |
+| `public/icons/favicon-16.png`, `favicon-32.png` | Browser tab icon |
+| `public/manifest.json` | `name`, `short_name`, `start_url`, `display: standalone`, `background_color`, `theme_color`, `icons`, app shortcuts |
+| `public/sw.js` | Service worker: cache-first app shell, network-first navigation → instant launch + offline play |
+| `src/ui/InstallGuide.tsx` | The **Add to Home Screen** button + step-by-step guide modal |
+
+### Meta tags (`index.html`)
+
+```html
+<link rel="manifest" href="./manifest.json" />
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Footy Master" />
+```
+
+`viewport` uses `viewport-fit=cover` so the layout respects the iPhone notch and home indicator;
+`@media (display-mode: standalone)` adds the safe-area padding.
+
+### How the install button behaves
+
+* **iOS Safari** — no install API exists, so the button opens a 4-step guide
+  (Share → Add to Home Screen → Add → launch) with an inline drawing of the Share icon.
+* **Android / Chrome** — the native `beforeinstallprompt` is captured and the button installs in
+  one tap; the guide is the fallback when the prompt is unavailable.
+* **Already installed** — the button becomes a static *On your Home Screen* badge
+  (detected via `display-mode: standalone` and iOS `navigator.standalone`).
+
+The button sits in the landing-page header, the in-game sidebar footer and **Settings → Add to
+Home Screen**.
+
+---
+
+## 10. GitHub & hosting
 
 The repository is hosted at **https://github.com/xztka49-bit/Footy**.
 
-* **CI** — runs `npm run typecheck` and `npm test` on every push. The workflow file lives at
-  `.github/workflows/ci.yml` (add it from the GitHub UI: *Add file → Create new file*, path `.github/workflows/ci.yml`).
-* **GitHub Pages** — `.github/workflows/deploy-pages.yml` builds `dist/` and publishes it; the app is then served from
-  **https://xztka49-bit.github.io/Footy/**. `vite.config.ts` uses `base: './'`, so the same build also works from
-  any sub-path or a local file server.
-* Enable it once in the repository settings: **Settings → Pages → Source: GitHub Actions**.
-* If you push with a token that has no `workflow` scope, GitHub refuses workflow files — add them through the
-  web editor, or use a token with the `workflow` scope.
+* **GitHub Pages** is configured as *Deploy from a branch* → `main` / `/docs`, and the app is served
+  from **https://xztka49-bit.github.io/Footy/**. `vite.config.ts` uses `base: './'`, so the same build
+  also works from any sub-path or a local file server.
+* **Publishing** — `npm run publish:pages` builds the app and syncs `dist/` into `docs/` (with a
+  `404.html` fallback and `.nojekyll`), then commit and push `docs/`:
+  ```bash
+  npm run publish:pages
+  git add docs && git commit -m "Publish built app to docs/" && git push origin main
+  ```
+* **CI** — `npm run typecheck` and `npm test` run on every push. The workflow file lives at
+  `.github/workflows/ci.yml`. If you push with a token that has no `workflow` scope, GitHub refuses
+  workflow files — add them through the web editor (*Add file → Create new file*,
+  path `.github/workflows/ci.yml`), or use a token with the `workflow` scope.
+* **Optional Pages Actions** — `.github/workflows/deploy-pages.yml` builds `dist/` and publishes it
+  through the GitHub Pages artifact flow. That requires **Settings → Pages → Source: GitHub Actions**,
+  which replaces the `docs/` branch publishing above.
 * `.env.local` (Firebase web config) is **git-ignored**; `.env.example` documents the public variables. Admin or
   service-account keys are never part of the frontend or the repository.
