@@ -63,7 +63,7 @@ export default function Squad({ go }: { go: (p: PanelId) => void }) {
               {squad.map((p) => (
                 <tr key={p.id} className={cls(selected === p.id && 'me')} onClick={() => setSelected(p.id)} style={{ cursor: 'pointer' }}>
                   <td><span className="pos">{p.position}</span></td>
-                  <td><b>{p.name}</b>{p.id === 'CAREER' && <Badge tone="amber">YOU</Badge>} <span className="tiny muted"></span></td>
+                  <td><b>{p.name}</b>{p.id === 'CAREER' && <Badge tone="amber">YOU</Badge>}{p.isNewDebut && <Badge tone="amber">NEW DEBUT</Badge>} <span className="tiny muted"></span></td>
                   <td className="num"><Ovr rating={p.rating} seed={seed} /></td>
                   <td className="num">{p.age}</td>
                   <td className="num">£{p.valueM.toFixed(1)}m</td>
@@ -71,7 +71,7 @@ export default function Squad({ go }: { go: (p: PanelId) => void }) {
                   <td className="num">{p.seasonApps}</td>
                   <td className="num">{p.seasonGoals}</td>
                   <td className="num">{p.seasonAssists}</td>
-                  <td>{p.injury ? <Badge tone="red">🚑 {p.injury.daysRemaining}d</Badge> : p.generated ? <Badge tone="blue">Academy</Badge> : <Badge tone="green">Fit</Badge>}</td>
+                  <td>{p.injury ? <Badge tone="red">🚑 {p.injury.daysRemaining}d</Badge> : p.isNewDebut ? <Badge tone="amber">NEW DEBUT</Badge> : p.generated ? <Badge tone="blue">Academy</Badge> : <Badge tone="green">Fit</Badge>}</td>
                 </tr>
               ))}
             </tbody>
@@ -85,7 +85,7 @@ export default function Squad({ go }: { go: (p: PanelId) => void }) {
             <div className="col" style={{ gap: 10 }}>
               <div className="row" style={{ gap: 12 }}>
                 <Ovr rating={sel.rating} seed={seed} />
-                <div><div style={{ fontWeight: 800, fontSize: 16 }}>{sel.name}</div><div className="small muted">{POSITION_LABELS[sel.position] ?? sel.position} · {sel.age} yrs · {sel.class}</div></div>
+                <div><div style={{ fontWeight: 800, fontSize: 16 }}>{sel.name}{sel.isNewDebut && <Badge tone="amber">NEW DEBUT</Badge>}</div><div className="small muted">{POSITION_LABELS[sel.position] ?? sel.position} · {sel.age} yrs · {sel.class}{sel.debutYear ? ` · debut ${sel.debutYear}` : ''}</div></div>
               </div>
               <div className="grid g2" style={{ gap: 6 }}>
                 <div className="stat-tile"><span className="l">Potential</span><span className="n">{sel.potential}</span></div>

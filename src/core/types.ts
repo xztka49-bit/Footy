@@ -50,6 +50,8 @@ export interface SeedMeta {
   leagues: string[];
   version: string;
   updatedFeatures: string[];
+  /** v5 dataset: top-flight vs second-tier league names. */
+  leagueTiers?: { tier1: string[]; tier2: string[] };
 }
 
 export interface GrowthBracket {
@@ -121,6 +123,12 @@ export interface LeagueDef {
   /** TV money pool in GBP millions (2026 baseline). */
   tvPoolM: number;
   color: string;
+  /** 1 = top flight, 2 = second tier (relegation/promotion partners). */
+  tier: 1 | 2;
+  /** Tier-1 league this tier-2 division feeds (promotion) / is fed by (relegation). */
+  partnerId?: string;
+  /** Tier-2 league that receives clubs relegated from this division (tier 1 only). */
+  relegationLeagueId?: string;
 }
 
 export interface ClubDef {
@@ -152,6 +160,8 @@ export interface SeedPlayer extends RawPlayer {
   /** normalized skill ids available to this player */
   skillPool: string[];
   generated?: boolean;
+  /** generated squad filler for a thin curated club: exists for fixtures only, hidden from the user's squad/transfer lists */
+  awaySquad?: boolean;
 }
 
 export interface SkillDef {
@@ -262,6 +272,10 @@ export interface ManagerState {
   wageBudgetK: number;
   academyLevel: number;
   youthPromotionCooldown: number;
+  /** head coach hired from the coach market (drives a team-strength bonus) */
+  coachId?: string;
+  /** cumulative stadium upgrade spend (for the finance ledger) */
+  stadiumInvestmentM?: number;
 }
 
 export type FormationId = '4-4-2' | '4-3-3' | '4-2-3-1' | '3-5-2' | '5-3-2' | '4-1-4-1';
@@ -279,6 +293,26 @@ export interface ClubFinance {
   stadiumLevel: number;
   ticketPrice: number;
   fanBaseM: number;
+  /* ---- v5 economy: sponsorship / advertising, TV broadcast rights, coaches ---- */
+  /** season sponsorship & advertising income (accrued through the season) */
+  sponsorRevenueM?: number;
+  /** live TV broadcast rights income (accrued through the season) */
+  tvLiveRevenueM?: number;
+  /** general market / merchandise income (accrued through the season) */
+  marketRevenueM?: number;
+  /** active sponsor deal value per season (£m) */
+  sponsorDealM?: number;
+  /** active live TV rights deal value per season (£m) */
+  tvDealM?: number;
+  /** number of sponsorship offers accepted */
+  sponsorDealsSigned?: number;
+  /** head coach / manager hire: id + annual salary (£m) */
+  coachId?: string;
+  coachSalaryM?: number;
+  /** staff quality bonus 0..100 driving team performance */
+  coachRating?: number;
+  /** season the current sponsor/TV deal offers were generated for */
+  dealSeason?: number;
 }
 
 export interface ContractState {
@@ -437,7 +471,7 @@ export interface SkipLogEntry {
 export interface StopTrigger {
   id: string;
   day: number;
-  kind: 'match_day' | 'transfer_offer' | 'interview' | 'major_injury' | 'window' | 'season_end' | 'contract' | 'career_offer' | 'career_intro' | 'promotion' | 'agent_offer';
+  kind: 'match_day' | 'transfer_offer' | 'interview' | 'major_injury' | 'window' | 'season_end' | 'contract' | 'career_offer' | 'career_intro' | 'promotion' | 'agent_offer' | 'new_debut';
   title: string;
   body: string;
   refId?: string;
@@ -562,6 +596,12 @@ export interface GameSave {
   careerOffers?: TransferOffer[];
   /** club renewal negotiation history for the career player */
   renewals?: { day: number; wageK: number; lengthYears: number; goalBonusK: number; releaseClauseM: number; signingFeeK: number; accepted: boolean }[];
+  /** current season start year (v5: advances by 1 every advanceSeason(); equals `season`) */
+  currentYear?: number;
+  /** players whose debutYear is in the future (unborn pool, hidden from all lists) */
+  futurePool?: FuturePlayer[];
+  /** ids of players that entered the league this season (NEW DEBUT badge) */
+  newDebutIds?: string[];
 }
 
 /** Youth academy registration for the career player. */
@@ -598,6 +638,29 @@ export interface AgentState {
   renewalRequest?: { wageK: number; lengthYears: number; goalBonusK: number; releaseClauseM: number; signingFeeK: number; reason: string; day: number };
 }
 
+/** A player waiting for his debut year: hidden from current-season squads/transfer lists. */
+export interface FuturePlayer {
+  id: string;
+  name: string;
+  position: string;
+  clubId: string;
+  leagueId: string;
+  debutYear: number;
+  startingAge: number;
+  rating: number;
+  potential: number;
+  class: string;
+  peakClass: string;
+  declineStartAge: number;
+  primeStartYear: number;
+  primeEndYear: number;
+  abilities: Abilities;
+  /** true when the player comes from the curated seed (P001-P786). */
+  curated?: boolean;
+  /** generated squad filler for a thin club (hidden from user lists) */
+  awaySquad?: boolean;
+}
+
 export interface NpcState {
   id: string;
   name: string;
@@ -630,6 +693,14 @@ export interface NpcState {
   growthModifier: number;
   /** whether this is a generated youth academy graduate */
   generated?: boolean;
+  /** year the player entered the league (for the NEW DEBUT badge). */
+  debutYear?: number;
+  /** true during the season the player made his debut (NEW DEBUT badge). */
+  isNewDebut?: boolean;
+  /** generated squad filler for a thin/foreign club: plays for that club but is hidden from the user's squad & market */
+  awaySquad?: boolean;
+  /** true when the player was pulled up from the future/unborn pool (debutYear reached). */
+  fromFuturePool?: boolean;
 }
 
 export interface SaveSlotSummary {

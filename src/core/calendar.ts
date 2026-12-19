@@ -1,13 +1,14 @@
 /* ============================================================================
  * Calendar & fixture generation for the 2002-2026 European season.
- *   - 5 top-5 leagues (20/20/20/18/18 in 2026 format, historical sizes honoured)
- *   - Domestic cups: FA Cup, Copa del Rey, Coppa Italia, DFB-Pokal, Coupe de France
+ *   - 10 leagues in two tiers (Big Five 20/20/20/18/18 + Eredivisie 18, Primeira 18,
+ *     EFL Championship 24, Belgian Pro League 16, Süper Lig 18; historical sizes honoured)
+ *   - Domestic cups (tier 1 only): FA Cup, Copa del Rey, Coppa Italia, DFB-Pokal, Coupe de France
  *   - UEFA: UCL (36-team Swiss league phase from 2024-25, group stage before),
  *           UEL, UECL (from 2021-22), UEFA Super Cup
  * Season runs Jul 1 -> Jun 30; dayIndex 0 = Jul 1.
  * ========================================================================== */
 import type { ClubDef, CompetitionState, Fixture, LeagueTableRow, SeedData } from './types';
-import { ECONOMY, leagueTeamCountFor } from './constants';
+import { ECONOMY, LEAGUE_DEFS, leagueTeamCountFor } from './constants';
 import { RNG, SEASON_DAYS } from './util';
 
 export const DOMESTIC_CUP: Record<string, { id: string; name: string }> = {
@@ -121,7 +122,7 @@ export function generateSeason(seed: SeedData, season: number, rng: RNG): { fixt
     fixtures.push({ id: `F${season}_${String(++fxCounter).padStart(4, '0')}`, competitionId, round, day, homeId, awayId, played: false });
   };
 
-  // ---- League competitions (all 5 top flights) ----
+  // ---- League competitions (all 10 divisions across two tiers) ----
   const leagueTeams: Record<string, string[]> = {};
   for (const league of seed.leagues) {
     const teams = leagueTeamsForSeason(seed, league.id, season, rng);
@@ -132,9 +133,11 @@ export function generateSeason(seed: SeedData, season: number, rng: RNG): { fixt
     competitions.push({ id: league.id, name: league.name, type: 'league', leagueId: league.id, table: emptyTable(teams), stage: 'league', fixtures: fixtures.filter((f) => f.competitionId === league.id) });
   }
 
-  // ---- Domestic cups (single-elimination, all top-flight clubs + 32 generated lower-league sides) ----
+  // ---- Domestic cups (single-elimination; tier-1 leagues only) ----
   for (const league of seed.leagues) {
+    if (league.tier !== 1) continue;
     const cup = DOMESTIC_CUP[league.id];
+    if (!cup) continue;
     const topClubs = leagueTeams[league.id];
     const lower: string[] = [];
     for (let i = 0; i < 32; i++) lower.push(`cup_${league.id}_${i}`);
@@ -163,7 +166,7 @@ export function generateSeason(seed: SeedData, season: number, rng: RNG): { fixt
   // Strength-ranked clubs: top 4 from each league for UCL, next 2-3 for UEL, next for UECL
   // Each league's clubs ranked by strength; the top 4 of every league go to the UCL (4*5 = 20) plus the next 16 best
   // to reach the 36-team league phase; the UEL takes the next 32 ranked clubs and the UECL the following 32.
-  const ranked = [...seed.leagues].flatMap((l) => [...leagueTeams[l.id]].sort((a, b) => (seed.clubs.find((c) => c.id === b)?.strength ?? 0) - (seed.clubs.find((c) => c.id === a)?.strength ?? 0)).map((id, i) => ({ id, leagueId: l.id, rank: i })));
+  const ranked = [...seed.leagues].filter((l) => l.tier === 1).flatMap((l) => [...leagueTeams[l.id]].sort((a, b) => (seed.clubs.find((c) => c.id === b)?.strength ?? 0) - (seed.clubs.find((c) => c.id === a)?.strength ?? 0)).map((id, i) => ({ id, leagueId: l.id, rank: i })));
   const byRank = (maxRank: number) => ranked.filter((r) => r.rank < maxRank).map((r) => r.id);
   const strengthOf = (id: string) => seed.clubs.find((c) => c.id === id)?.strength ?? 0;
   const top4 = byRank(4);
@@ -245,9 +248,12 @@ export function isWindowDeadline(dayIndex: number): boolean {
   return (m === 7 && day === 31) || (m === 0 && day === 31);
 }
 
-/** European qualification slots per league by final league position (0-based index). */
+/** European qualification slots per league by final league position (0-based index).
+ *  Tier-2 divisions do not qualify directly for Europe (v5). */
 export function euroSlotForPosition(leagueId: string, pos: number): 'UCL' | 'UEL' | 'UECL' | null {
-  const uclSlots = leagueId === 'PL' || leagueId === 'LL' || leagueId === 'SA' ? 4 : leagueId === 'BL' || leagueId === 'L1' ? 3 : 3;
+  const league = LEAGUE_DEFS.find((l) => l.id === leagueId);
+  if (league && league.tier === 2) return null;
+  const uclSlots = leagueId === 'PL' || leagueId === 'LL' || leagueId === 'SA' ? 4 : 3;
   const uelSlots = 2;
   const ueclSlots = 1;
   if (pos < uclSlots) return 'UCL';
@@ -265,6 +271,5 @@ export function leagueTvRevenueM(leagueId: string, position: number): number {
 }
 
 function seedLeagueTv(leagueId: string): number {
-  const map: Record<string, number> = { PL: 175, LL: 120, SA: 110, BL: 100, L1: 85 };
-  return map[leagueId] ?? 100;
+  return LEAGUE_DEFS.find((l) => l.id === leagueId)?.tvPoolM ?? 100;
 }

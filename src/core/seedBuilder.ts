@@ -18,22 +18,50 @@ const CLUB_COLORS: [string, string][] = [
   ['#fdb913', '#000000'], ['#8b0000', '#ffffff'], ['#5a2d81', '#ffffff'], ['#ffcc00', '#000000'], ['#00843d', '#ffffff'],
 ];
 
-/** Top-flight clubs per league in the 300-player sample. */
+/** Curated clubs per league (v5, after alias merging). Used to order the club list. */
 const LEAGUE_CLUB_NAMES: Record<string, string[]> = {
-  PL: ['Arsenal', 'Aston Villa', 'Brighton', 'Chelsea', 'Everton', 'Leicester City', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'Southampton', 'Tottenham', 'West Ham', 'Wolves'],
-  LL: ['Athletic Bilbao', 'Atlético Madrid', 'Barcelona', 'Mallorca', 'Real Betis', 'Real Madrid', 'Real Sociedad', 'Sevilla', 'Valencia'],
-  SA: ['AC Milan', 'AS Roma', 'Atalanta', 'Fiorentina', 'Inter Milan', 'Juventus', 'Lazio', 'Napoli', 'Palermo', 'Parma', 'Torino'],
+  PL: ['Arsenal', 'Aston Villa', 'Blackburn Rovers', 'Bolton Wanderers', 'Brighton', 'Chelsea', 'Everton', 'Leeds United', 'Leicester City', 'Liverpool', 'Manchester City', 'Manchester United', 'Newcastle United', 'PSV', 'Southampton', 'Tottenham', 'West Ham', 'Wolves'],
+  LL: ['Athletic Bilbao', 'Atlético Madrid', 'Barcelona', 'Celta Vigo', 'Deportivo La Coruña', 'Mallorca', 'Real Betis', 'Real Madrid', 'Real Sociedad', 'Sevilla', 'Valencia', 'Villarreal'],
+  SA: ['AC Milan', 'AS Roma', 'Atalanta', 'Fiorentina', 'Inter Milan', 'Juventus', 'Lazio', 'Napoli', 'Palermo', 'Parma', 'Sampdoria', 'Torino', 'Udinese'],
   BL: ['Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund', 'Borussia Mönchengladbach', 'Eintracht Frankfurt', 'Hamburg', 'Kaiserslautern', 'RB Leipzig', 'Schalke 04', 'Werder Bremen', 'Wolfsburg'],
   L1: ['Bordeaux', 'Guingamp', 'Lens', 'Lille', 'Lyon', 'Marseille', 'Monaco', 'Nice', 'PSG', 'Rennes'],
+  ERE: ['Ajax', 'Feyenoord', 'PSV'],
+  PRI: ['Benfica', 'FC Porto', 'Sporting CP'],
+  CHA: ['Aston Villa', 'Blackburn Rovers', 'Brentford', 'Burnley', 'Fulham', 'Hull City', 'Leeds United', 'Leicester City', 'Middlesbrough', 'Norwich City', 'Queens Park Rangers', 'Reading', 'Sheffield United', 'Sunderland', 'Wolves'],
+  BEL: ['Anderlecht', 'Club Brugge', 'Genk', 'Gent', 'Royal Antwerp', 'Standard Liège', 'Union SG'],
+  SUL: ['Beşiktaş', 'Fenerbahçe', 'Galatasaray', 'Trabzonspor'],
 };
 
-/** Historical / filler clubs used to reach each league's required size (20/18). */
+/** Historical / filler clubs used to reach each league's required size. */
 const FILLER_CLUBS: Record<string, string[]> = {
   PL: ['Blackburn Rovers', 'Bolton Wanderers', 'Charlton Athletic', 'Fulham', 'Leeds United', 'Middlesbrough', 'Portsmouth', 'Sunderland', 'West Bromwich Albion', 'Wigan Athletic'],
   LL: ['Celta Vigo', 'Deportivo La Coruña', 'Espanyol', 'Getafe', 'Málaga', 'Osasuna', 'Racing Santander', 'Real Valladolid', 'Real Zaragoza', 'Sporting Gijón'],
   SA: ['Bologna', 'Cagliari', 'Chievo', 'Empoli', 'Genoa', 'Lecce', 'Livorno', 'Reggina', 'Sampdoria', 'Siena', 'Udinese'],
   BL: ['Bochum', 'FC Köln', 'Freiburg', 'Hannover 96', 'Hertha BSC', 'Mainz 05', 'Nürnberg', 'Stuttgart', 'Wolfsburg II'],
   L1: ['Auxerre', 'Caen', 'Le Havre', 'Metz', 'Montpellier', 'Nantes', 'Saint-Étienne', 'Sochaux', 'Strasbourg', 'Toulouse', 'Troyes'],
+  /* v5 tier-2 filler clubs (real clubs from the divisions' 2002-2026 history) */
+  ERE: ['AZ Alkmaar', 'FC Twente', 'FC Utrecht', 'Vitesse', 'Heerenveen', 'NEC Nijmegen', 'Sparta Rotterdam', 'FC Groningen', 'NAC Breda', 'Willem II', 'Roda JC', 'RKC Waalwijk', 'FC Volendam', 'Go Ahead Eagles', 'PEC Zwolle', 'Excelsior', 'Heracles Almelo', 'Fortuna Sittard'],
+  PRI: ['Braga', 'Vitória SC', 'Boavista', 'Rio Ave', 'Estoril', 'Marítimo', 'Gil Vicente', 'Famalicão', 'Moreirense', 'Arouca', 'Portimonense', 'Santa Clara', 'Paços de Ferreira', 'Nacional', 'Académica', 'Belenenses', 'Chaves', 'Estrela Amadora'],
+  CHA: ['Barnsley', 'Birmingham City', 'Blackpool', 'Bristol City', 'Cardiff City', 'Coventry City', 'Crystal Palace', 'Derby County', 'Huddersfield Town', 'Ipswich Town', 'Millwall', 'Nottingham Forest', 'Preston North End', 'Rotherham United', 'Stoke City', 'Swansea City', 'Watford', 'West Bromwich Albion', 'Wigan Athletic', 'Wimbledon'],
+  BEL: ['Cercle Brugge', 'KV Mechelen', 'OH Leuven', 'Kortrijk', 'Sint-Truiden', 'Westerlo', 'Charleroi', 'Eupen', 'Zulte Waregem', 'Beerschot', 'Lierse', 'Beveren', 'Mouscron', 'Lokeren', 'Dender', 'Aalst'],
+  SUL: ['Başakşehir', 'Konyaspor', 'Sivasspor', 'Kayserispor', 'Antalyaspor', 'Alanyaspor', 'Gaziantep FK', 'Kasımpaşa', 'Rizespor', 'Ankaragücü', 'Samsunspor', 'Göztepe', 'Bursaspor', 'Eskişehirspor', 'Denizlispor', 'Gençlerbirliği'],
+};
+
+/** Clubs that play in a tier-1 league in the curated data even though the same name also appears in a tier-2 league
+ *  (e.g. PSV in the Premier League 2004-05, Leicester City in the PL). The per-player league is kept as listed. */
+const TIER1_PREFERRED = new Set(['PSV', 'Leicester City', 'Aston Villa', 'Wolves', 'Leeds United', 'Blackburn Rovers']);
+
+/** v3 seeds had several clubs listed under the wrong league; v5 rows are consistent. Kept for legacy imports. */
+const CLUB_LEAGUE_OVERRIDE: Record<string, string> = {
+  'Borussia Dortmund': 'BL', 'Bayern Munich': 'BL', 'Bayer Leverkusen': 'BL', 'Schalke 04': 'BL', 'Werder Bremen': 'BL',
+  'Wolfsburg': 'BL', 'Hamburg': 'BL', 'Kaiserslautern': 'BL', 'Borussia Mönchengladbach': 'BL', 'Eintracht Frankfurt': 'BL',
+  'Mallorca': 'LL', 'Athletic Bilbao': 'LL', 'Real Betis': 'LL', 'Real Sociedad': 'LL', 'Valencia': 'LL', 'Sevilla': 'LL',
+  'Villarreal': 'LL', 'Real Madrid': 'LL', 'Barcelona': 'LL', 'Atlético Madrid': 'LL',
+  'PSG': 'L1', 'Lyon': 'L1', 'Marseille': 'L1', 'Monaco': 'L1', 'Lille': 'L1', 'Nice': 'L1', 'Rennes': 'L1', 'Lens': 'L1', 'Bordeaux': 'L1', 'Guingamp': 'L1',
+  'AC Milan': 'SA', 'Inter Milan': 'SA', 'Juventus': 'SA', 'Napoli': 'SA', 'AS Roma': 'SA', 'Lazio': 'SA', 'Atalanta': 'SA',
+  'Fiorentina': 'SA', 'Palermo': 'SA', 'Parma': 'SA', 'Torino': 'SA',
+  'Arsenal': 'PL', 'Chelsea': 'PL', 'Liverpool': 'PL', 'Manchester United': 'PL', 'Manchester City': 'PL', 'Tottenham': 'PL',
+  'Newcastle United': 'PL', 'Aston Villa': 'PL', 'Everton': 'PL', 'Leicester City': 'PL', 'Brighton': 'PL', 'Southampton': 'PL', 'West Ham': 'PL', 'Wolves': 'PL',
 };
 
 const POS_ORDER: Record<string, number> = { GK: 0, CB: 1, LB: 1, RB: 1, CDM: 2, CM: 2, LM: 2, RM: 2, CAM: 3, LW: 4, RW: 4, SS: 4, CF: 5, ST: 5 };
@@ -59,6 +87,11 @@ function genId(prefix: string, name: string): string {
   return `${prefix}_${hashString(name).toString(36).toUpperCase().slice(0, 6)}`;
 }
 
+/** Club id for a league + club name. A club that exists in two leagues gets one club per league. */
+function clubIdFor(leagueId: string, name: string): string {
+  return `${genId('CL', leagueId + ':' + name)}`;
+}
+
 export function buildSeed(raw: RawSeed): SeedData {
   const fixes: OcrFix[] = [];
 
@@ -71,40 +104,38 @@ export function buildSeed(raw: RawSeed): SeedData {
 
   // 3) clubs (from players) + fillers
   const clubs: ClubDef[] = [];
-  const clubByName = new Map<string, ClubDef>();
+  const clubByKey = new Map<string, ClubDef>();
   const leagueById = new Map<string, LeagueDef>(LEAGUE_DEFS.map((l) => [l.id, l]));
 
-  const registerClub = (name: string, leagueId: string, isGenerated: boolean) => {
+  const registerClub = (name: string, leagueId: string, isGenerated: boolean): ClubDef => {
     const key = `${leagueId}:${name}`;
-    if (clubByName.has(key)) return clubByName.get(key)!;
+    const hit = clubByKey.get(key);
+    if (hit) return hit;
     const idx = clubs.length;
+    const league = leagueById.get(leagueId);
     const club: ClubDef = {
-      id: genId('CL', key), name, leagueId, strength: 50, reputation: 50, budgetM: 20,
+      id: clubIdFor(leagueId, name), name, leagueId, strength: 50, reputation: 50, budgetM: 20,
       stadiumCapacity: 30000, ticketPrice: ECONOMY.homeTicketBase, colors: CLUB_COLORS[idx % CLUB_COLORS.length],
       isTopClub: false, squadIds: [], isGenerated,
     };
     clubs.push(club);
-    clubByName.set(key, club);
+    clubByKey.set(key, club);
+    // keep tier of the club's league accessible for strength scaling
+    void league;
     return club;
   };
 
-  // Player-backed clubs are assigned to the league of their registered name (authoritative),
-  // because the uploaded JSON contains club/league mislabels (e.g. Borussia Dortmund listed under La Liga).
-  const CLUB_LEAGUE_OVERRIDE: Record<string, string> = {
-    'Borussia Dortmund': 'BL', 'Bayern Munich': 'BL', 'Bayer Leverkusen': 'BL', 'Schalke 04': 'BL', 'Werder Bremen': 'BL',
-    'Wolfsburg': 'BL', 'Hamburg': 'BL', 'Kaiserslautern': 'BL', 'Borussia Mönchengladbach': 'BL', 'Eintracht Frankfurt': 'BL',
-    'Mallorca': 'LL', 'Athletic Bilbao': 'LL', 'Real Betis': 'LL', 'Real Sociedad': 'LL', 'Valencia': 'LL', 'Sevilla': 'LL',
-    'Villarreal': 'LL', 'Real Madrid': 'LL', 'Barcelona': 'LL', 'Atlético Madrid': 'LL',
-    'PSG': 'L1', 'Lyon': 'L1', 'Marseille': 'L1', 'Monaco': 'L1', 'Lille': 'L1', 'Nice': 'L1', 'Rennes': 'L1', 'Lens': 'L1', 'Bordeaux': 'L1', 'Guingamp': 'L1',
-    'AC Milan': 'SA', 'Inter Milan': 'SA', 'Juventus': 'SA', 'Napoli': 'SA', 'AS Roma': 'SA', 'Lazio': 'SA', 'Atalanta': 'SA',
-    'Fiorentina': 'SA', 'Palermo': 'SA', 'Parma': 'SA', 'Torino': 'SA',
-    'Arsenal': 'PL', 'Chelsea': 'PL', 'Liverpool': 'PL', 'Manchester United': 'PL', 'Manchester City': 'PL', 'Tottenham': 'PL',
-    'Newcastle United': 'PL', 'Aston Villa': 'PL', 'Everton': 'PL', 'Leicester City': 'PL', 'Brighton': 'PL', 'Southampton': 'PL', 'West Ham': 'PL', 'Wolves': 'PL',
-  };
+  // Legacy v3 seeds mislabelled some clubs (e.g. Dortmund under La Liga). In v5 a club may
+  // legitimately appear in two leagues (tier-1 and tier-2 seasons), so a player is only
+  // re-homed when his club is NOT a known club of his listed league (per the curated
+  // LEAGUE_CLUB_NAMES / FILLER_CLUBS tables) and the override points to a real league.
+  const isKnownClubLeague = (club: string, lid: string) => (LEAGUE_CLUB_NAMES[lid] ?? []).includes(club) || (FILLER_CLUBS[lid] ?? []).includes(club);
   for (const p of players) {
-    const lid = CLUB_LEAGUE_OVERRIDE[p.club] ?? p.leagueId;
-    if (lid !== p.leagueId) {
-      fixes.push({ id: `fix-club-league-${p.id}`, scope: 'players', field: 'league', recordId: p.id, before: p.league, after: leagueById.get(lid)?.name ?? lid, reason: `Club "${p.club}" is registered in a different league in the source JSON`, severity: 'warning', autoFixed: true });
+    let lid = p.leagueId;
+    const target = CLUB_LEAGUE_OVERRIDE[p.club];
+    if (target && target !== p.leagueId && !TIER1_PREFERRED.has(p.club) && !isKnownClubLeague(p.club, p.leagueId) && (LEAGUE_CLUB_NAMES[target] ?? []).includes(p.club)) {
+      fixes.push({ id: `fix-club-league-${p.id}`, scope: 'players', field: 'league', recordId: p.id, before: p.league, after: leagueById.get(target)?.name ?? target, reason: `Club "${p.club}" is registered in a different league in the source JSON`, severity: 'warning', autoFixed: true });
+      lid = target;
       p.leagueId = lid;
       p.league = leagueById.get(lid)?.name ?? p.league;
     }
@@ -113,7 +144,7 @@ export function buildSeed(raw: RawSeed): SeedData {
     club.squadIds.push(p.id);
   }
 
-  // Complete each league to its 2026 size (20/20/20/18/18); fillers become isGenerated clubs.
+  // Complete each league to its size (tier 1: 20/20/20/18/18; tier 2: 18/18/24/16/18); fillers become isGenerated clubs.
   for (const league of LEAGUE_DEFS) {
     const inLeague = clubs.filter((c) => c.leagueId === league.id);
     let need = league.teams - inLeague.length;
@@ -124,56 +155,55 @@ export function buildSeed(raw: RawSeed): SeedData {
       if (need <= 0) break;
       if (HISTORIC_PRE_2002.has(name)) continue;
       const key = `${league.id}:${name}`;
-      if (clubByName.has(key)) continue;
+      if (clubByKey.has(key)) continue;
       registerClub(name, league.id, true);
       need--;
     }
-    // If still short, generate numbered clubs.
     let n = 1;
     while (need > 0) {
       const name = `Gen. ${league.countryCode} Club ${n++}`;
-      if (!clubByName.has(`${league.id}:${name}`)) { registerClub(name, league.id, true); need--; }
+      if (!clubByKey.has(`${league.id}:${name}`)) { registerClub(name, league.id, true); need--; }
     }
-  }
-
-  // Make sure each league has the right number of clubs: demote the weakest surplus clubs to the second tier.
-  const drop = new Set<ClubDef>();
-  for (const league of LEAGUE_DEFS) {
-    const inLeague = clubs.filter((c) => c.leagueId === league.id && !drop.has(c));
-    if (inLeague.length <= league.teams) continue;
-    const strengthOf = (c: ClubDef) => {
-      const sq = players.filter((p) => p.clubId === c.id).map((p) => p.rating).sort((a, b) => b - a).slice(0, 11);
-      return sq.length ? sq.reduce((s, r) => s + r, 0) / sq.length : 0;
-    };
-    const surplus = [...inLeague].sort((a, b) => strengthOf(a) - strengthOf(b)).slice(0, inLeague.length - league.teams);
-    for (const c of surplus) {
-      const hasPlayers = players.some((p) => p.clubId === c.id);
-      if (!hasPlayers) { drop.add(c); continue; } // empty filler duplicate: drop entirely
-      c.leagueId = `${league.id}2`;
-      for (const p of players) if (p.clubId === c.id) { p.leagueId = c.leagueId; p.league = `${league.name} (Tier 2)`; }
-    }
-  }
-  if (drop.size) {
-    for (const c of drop) { clubs.splice(clubs.indexOf(c), 1); clubByName.delete(`${c.leagueId}:${c.name}`); }
   }
 
   // 4) Fill squads so every club has >= 18 players and at least 2 GKs; generated players inherit club strength.
+  // Curated clubs that are thin (e.g. a club whose stars only debut after 2002) get generated squad
+  // players flagged `awaySquad` — they exist so the club can field a team but never appear in the
+  // player's squad / transfer lists (they are "loaned out" / reserve filler).
   const SQUAD_MIN = 18;
+  // v5: squads must also be playable in 2002 — clubs whose curated players all debut later
+  // get 2002 filler players. `awaySquad` marks generated players that only exist to make
+  // the squad legally sized (club already has enough 2002 players) — they never appear in
+  // the player's squad or transfer lists.
+  const AVAILABLE_MIN = 14;
   const genPlayers: SeedPlayer[] = [];
   const newClubStrength = new Map<string, number>();
   for (const club of clubs) {
+    const league = leagueById.get(club.leagueId)!;
     const squad = players.filter((p) => p.clubId === club.id);
-    const gks = squad.filter((p) => p.position === 'GK');
     const avg = squad.length ? squad.reduce((s, p) => s + p.rating, 0) / squad.length : 0;
-    const base = club.isGenerated ? 58 + (hashString(club.name) % 14) : Math.max(52, Math.round(avg));
-    let seq = 1;
-    const needGk = Math.max(0, 2 - gks.length);
+    // Tier-2 generated clubs are a step below their tier-1 counterparts.
+    const tierDrop = league.tier === 2 ? 9 : 0;
+    const base = club.isGenerated ? 58 + (hashString(club.name) % 14) - tierDrop : Math.max(50, Math.round(avg));
+    const early = squad.filter((p) => p.debutYear <= 2002);
+    const allGks = squad.filter((p) => p.position === 'GK').length;
+    const earlyGks = early.filter((p) => p.position === 'GK').length;
+    // minimum 18 total, 2 GKs, and 14 players available in 2002 (incl. 2 GKs)
     const needTotal = Math.max(0, SQUAD_MIN - squad.length);
-    for (let i = 0; i < needGk + needTotal; i++) {
-      const isGk = i < needGk;
+    const needEarly = Math.max(0, AVAILABLE_MIN - early.length);
+    // filler is `awaySquad` when the club already has a full 2002-available first team
+    // (at least 11 players + a GK); generated clubs never flag their fillers
+    const away = !club.isGenerated && early.length >= 11 && earlyGks >= 1;
+    // every filler is a 2002 player, so fillers count toward the 2002 minimum as well
+    const extra = Math.max(needTotal, needEarly);
+    const needGks = Math.max(0, 2 - allGks);
+    let seq = 1;
+    const total = extra + (needGks > extra ? needGks - extra : 0);
+    for (let i = 0; i < total; i++) {
+      const isGk = i < needGks;
       const position = isGk ? 'GK' : ['CB', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CM', 'CAM', 'LW', 'RW', 'ST', 'ST', 'CB', 'CM', 'ST', 'RW', 'LB', 'CAM'][(seq - 1) % 18];
       const id = `G${club.id.slice(-3)}${String(seq).padStart(2, '0')}`;
-      const rating = Math.max(48, Math.min(84, base - 6 + (hashString(id) % 9)));
+      const rating = Math.max(46, Math.min(84, base - 6 + (hashString(id) % 9)));
       const abilities = {} as Record<string, number>;
       for (const k of ALL_ABILITIES) {
         const off = (hashString(id + k) % 13) - 6;
@@ -187,23 +217,18 @@ export function buildSeed(raw: RawSeed): SeedData {
       const cls = classForRating(rating, raw.classTiers);
       const peak = classForRating(potential, raw.classTiers);
       const gp: SeedPlayer = {
-        id, name: `Academy ${position} ${club.name.split(' ')[0].slice(0, 4)} #${seq}`, position, club: club.name, league: leagueById.get(club.leagueId)?.name ?? `${club.leagueId} (Tier 2)`,
+        id, name: `Academy ${position} ${club.name.split(' ')[0].slice(0, 4)} #${seq}`, position, club: club.name, league: league.name,
         clubId: club.id, leagueId: club.leagueId, debutYear: 2002, startingAge: age, baseAge: age, rating, class: cls,
         potential, primeStartYear: 2002 + Math.max(0, 25 - age), primeEndYear: 2002 + Math.max(3, 29 - age), peakClass: peak,
         declineStartAge: 31 + (hashString(id + 'dec') % 4), xp: 0, xpToNextLevel: 1000, availableAbilityPoints: 0,
-        abilities: abilities as any, preferredFoot: 'Right', nationality: leagueById.get(club.leagueId)?.country ?? 'England', jersey: 30 + seq,
-        skillPool: [], generated: true,
+        abilities: abilities as any, preferredFoot: 'Right', nationality: league.country, jersey: 30 + seq,
+        skillPool: [], generated: true, awaySquad: away,
       } as any;
       genPlayers.push(gp);
       club.squadIds.push(id);
       seq++;
     }
     newClubStrength.set(club.id, base);
-  }
-  // Generated players follow a demoted club's league label.
-  for (const gp of genPlayers) {
-    const c = clubs.find((x) => x.id === gp.clubId);
-    if (c && c.leagueId.endsWith('2')) { gp.leagueId = c.leagueId; gp.league = `${leagueById.get(c.leagueId.slice(0, -1))?.name ?? c.leagueId} (Tier 2)`; }
   }
   const allPlayers = [...players, ...genPlayers];
 
@@ -215,26 +240,14 @@ export function buildSeed(raw: RawSeed): SeedData {
     const league = leagueById.get(club.leagueId)!;
     club.strength = strength;
     club.reputation = Math.max(35, Math.min(99, Math.round(strength + (hashString(club.name) % 6))));
-    club.budgetM = Math.max(5, Math.round(Math.pow(Math.max(0, strength - 50) / 10, 1.8) * 4 + 8));
+    club.budgetM = Math.max(3, Math.round(Math.pow(Math.max(0, strength - 50) / 10, 1.8) * 4 + 8));
     club.stadiumCapacity = 12000 + (hashString(club.id + 'cap') % 18000) + Math.max(0, strength - 60) * 1400;
     if (strength >= 82) { club.stadiumCapacity = Math.max(club.stadiumCapacity, 60000); club.budgetM += 40; }
+    if (league.tier === 2) { club.stadiumCapacity = Math.round(club.stadiumCapacity * 0.72 / 1000) * 1000; club.budgetM = Math.round(club.budgetM * 0.55); }
     club.ticketPrice = ECONOMY.homeTicketBase + Math.round((club.reputation - 60) * 0.35);
-    club.isTopClub = strength >= 82 || club.reputation >= 88;
+    club.isTopClub = league.tier === 1 && (strength >= 82 || club.reputation >= 88);
     // keep squads sorted GK first
     club.squadIds = squad.sort((a, b) => (POS_ORDER[a.position] ?? 9) - (POS_ORDER[b.position] ?? 9) || b.rating - a.rating).map((p) => p.id);
-  }
-
-  // Ensure each league's top flight has exactly league.teams distinct clubs:
-  // player-backed clubs are strongest; generated filler clubs fill the remaining slots, and the weakest
-  // surplus generated clubs are demoted to the second tier (id "<league>2").
-  for (const league of LEAGUE_DEFS) {
-    const inLeague = clubs.filter((c) => c.leagueId === league.id);
-    if (inLeague.length <= league.teams) continue;
-    const surplus = [...inLeague].sort((a, b) => Number(!!a.isGenerated) - Number(!!b.isGenerated) || a.strength - b.strength).slice(0, inLeague.length - league.teams);
-    for (const c of surplus) {
-      if (!c.isGenerated) continue; // never demote a real club from the source data
-      c.leagueId = `${league.id}2`;
-    }
   }
 
   // 6) agents (normalize OCR) + auto-generated fallback agents

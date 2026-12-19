@@ -87,14 +87,39 @@ export const FORMATIONS: Record<FormationId, { label: string; slots: { role: Pos
 };
 
 /* ------------------------------- Leagues --------------------------------- */
-/* Spec §6: Top 5 leagues 2002-2026 with format history. */
+/* v5: top 10 European leagues in two tiers (2002-2026).
+ *  Tier 1 = the "Big Five" top flights; tier 2 = Eredivisie, Primeira Liga,
+ *  EFL Championship, Belgian Pro League, Süper Lig. Each tier-2 division is
+ *  paired with a tier-1 league (partnerId) for promotion / relegation. */
 export const LEAGUE_DEFS: LeagueDef[] = [
-  { id: 'PL', name: 'Premier League', country: 'England', countryCode: 'ENG', teams: 20, relegation: 3, relegationNote: 'Bottom 3 relegated', promotionSlots: 3, formatFromYear: 2002, tvPoolM: 175, color: '#3d195b' },
-  { id: 'LL', name: 'La Liga', country: 'Spain', countryCode: 'ESP', teams: 20, relegation: 3, relegationNote: 'Bottom 3 relegated', promotionSlots: 3, formatFromYear: 2002, tvPoolM: 120, color: '#ee8707' },
-  { id: 'SA', name: 'Serie A', country: 'Italy', countryCode: 'ITA', teams: 20, relegation: 3, relegationNote: 'Bottom 3 relegated (20 teams from 2004-05)', promotionSlots: 3, formatFromYear: 2004, tvPoolM: 110, color: '#0067b1' },
-  { id: 'BL', name: 'Bundesliga', country: 'Germany', countryCode: 'GER', teams: 18, relegation: 2, relegationNote: 'Bottom 2 relegated + 1 relegation play-off', promotionSlots: 2, formatFromYear: 2002, tvPoolM: 100, color: '#d20515' },
-  { id: 'L1', name: 'Ligue 1', country: 'France', countryCode: 'FRA', teams: 18, relegation: 2, relegationNote: '18 teams from 2023-24; bottom 2 down + play-off', promotionSlots: 2, formatFromYear: 2023, tvPoolM: 85, color: '#091c3e' },
+  { id: 'PL', name: 'Premier League', country: 'England', countryCode: 'ENG', teams: 20, relegation: 3, relegationNote: 'Bottom 3 relegated', promotionSlots: 3, formatFromYear: 2002, tvPoolM: 175, color: '#3d195b', tier: 1, relegationLeagueId: 'CHA' },
+  { id: 'LL', name: 'La Liga', country: 'Spain', countryCode: 'ESP', teams: 20, relegation: 3, relegationNote: 'Bottom 3 relegated', promotionSlots: 3, formatFromYear: 2002, tvPoolM: 120, color: '#ee8707', tier: 1, relegationLeagueId: 'PRI' },
+  { id: 'SA', name: 'Serie A', country: 'Italy', countryCode: 'ITA', teams: 20, relegation: 3, relegationNote: 'Bottom 3 relegated (20 teams from 2004-05)', promotionSlots: 3, formatFromYear: 2004, tvPoolM: 110, color: '#0067b1', tier: 1 },
+  { id: 'BL', name: 'Bundesliga', country: 'Germany', countryCode: 'GER', teams: 18, relegation: 2, relegationNote: 'Bottom 2 relegated + 1 relegation play-off', promotionSlots: 2, formatFromYear: 2002, tvPoolM: 100, color: '#d20515', tier: 1, relegationLeagueId: 'ERE' },
+  { id: 'L1', name: 'Ligue 1', country: 'France', countryCode: 'FRA', teams: 18, relegation: 2, relegationNote: '18 teams from 2023-24; bottom 2 down + play-off', promotionSlots: 2, formatFromYear: 2023, tvPoolM: 85, color: '#091c3e', tier: 1, relegationLeagueId: 'BEL' },
+  { id: 'ERE', name: 'Eredivisie', country: 'Netherlands', countryCode: 'NED', teams: 18, relegation: 2, relegationNote: 'Bottom 2 relegated', promotionSlots: 2, formatFromYear: 2002, tvPoolM: 38, color: '#e30613', tier: 2, partnerId: 'BL' },
+  { id: 'PRI', name: 'Primeira Liga', country: 'Portugal', countryCode: 'POR', teams: 18, relegation: 2, relegationNote: 'Bottom 2 relegated', promotionSlots: 2, formatFromYear: 2002, tvPoolM: 36, color: '#046a38', tier: 2, partnerId: 'LL' },
+  { id: 'CHA', name: 'EFL Championship', country: 'England', countryCode: 'ENG', teams: 24, relegation: 3, relegationNote: 'Top 3 promoted to the Premier League; bottom 3 relegated', promotionSlots: 3, formatFromYear: 2002, tvPoolM: 32, color: '#1b458f', tier: 2, partnerId: 'PL' },
+  { id: 'BEL', name: 'Belgian Pro League', country: 'Belgium', countryCode: 'BEL', teams: 16, relegation: 2, relegationNote: 'Bottom 2 relegated', promotionSlots: 2, formatFromYear: 2002, tvPoolM: 26, color: '#fdb913', tier: 2, partnerId: 'L1' },
+  { id: 'SUL', name: 'Süper Lig', country: 'Turkey', countryCode: 'TUR', teams: 18, relegation: 2, relegationNote: 'Bottom 2 relegated', promotionSlots: 2, formatFromYear: 2002, tvPoolM: 24, color: '#ce1126', tier: 2 },
 ];
+
+/** Season-start years for every historical format a league used inside 2002-2026.
+ *  Each entry: [seasonStartYear, teamCount]. The engine picks the newest entry that
+ *  is <= the season being generated, so a league can change size more than once
+ *  (e.g. Serie A: 18 -> 20 in 2004; Ligue 1: 20 -> 18 in 2023). */
+export const LEAGUE_FORMAT_HISTORY: Record<string, [number, number][]> = {
+  PL: [[2002, 20]],
+  LL: [[2002, 20]],
+  SA: [[2002, 18], [2004, 20]],
+  BL: [[2002, 18]],
+  L1: [[2002, 20], [2023, 18]],
+  ERE: [[2002, 18]],
+  PRI: [[2002, 18]],
+  CHA: [[2002, 24]],
+  BEL: [[2002, 16]],
+  SUL: [[2002, 18]],
+};
 
 /** Historical format overrides: Serie A had 18 teams until 2003-04, Ligue 1 had 20 until 2022-23. */
 export function leagueFormatForYear(league: LeagueDef, seasonStartYear: number): { teams: number; relegation: number; note: string } {
@@ -104,20 +129,6 @@ export function leagueFormatForYear(league: LeagueDef, seasonStartYear: number):
   return { teams: league.teams, relegation: league.relegation, note: league.relegationNote };
 }
 
-/**
- * Season-start years for every historical format a league used inside 2002-2026.
- * Each entry: [seasonStartYear, teamCount]. The engine picks the newest entry that
- * is <= the season being generated, so a league can change size more than once
- * (e.g. Serie A: 18 -> 20 in 2004; Ligue 1: 20 -> 18 in 2023).
- */
-export const LEAGUE_FORMAT_HISTORY: Record<string, [number, number][]> = {
-  PL: [[2002, 20]],
-  LL: [[2002, 20]],
-  SA: [[2002, 18], [2004, 20]],
-  BL: [[2002, 18]],
-  L1: [[2002, 20], [2023, 18]],
-};
-
 /** Number of teams a league fielded in the given season (start year). */
 export function leagueTeamCountFor(league: LeagueDef, seasonStartYear: number): number {
   const hist = LEAGUE_FORMAT_HISTORY[league.id];
@@ -126,6 +137,67 @@ export function leagueTeamCountFor(league: LeagueDef, seasonStartYear: number): 
   for (const [year, n] of hist) if (seasonStartYear >= year) teams = n;
   return teams;
 }
+
+export function leagueById(leagueId: string): LeagueDef | undefined {
+  return LEAGUE_DEFS.find((l) => l.id === leagueId);
+}
+
+/** Tier-2 league feeding a tier-1 division (promotion/relegation partner), if any. */
+export function feederLeagueOf(leagueId: string): LeagueDef | undefined {
+  const l = leagueById(leagueId);
+  return l?.relegationLeagueId ? leagueById(l.relegationLeagueId) : undefined;
+}
+
+/* ------------------------------ Coaches (v5) ----------------------------- */
+export interface CoachDef {
+  id: string;
+  name: string;
+  /** 0..100 staff quality: drives the team-strength bonus and player development */
+  rating: number;
+  /** annual salary in £m */
+  salaryM: number;
+  style: string;
+  preferredFormation?: FormationId;
+}
+
+/** Head coach market. A coach can be hired for the managed club (Finance → Staff). */
+export const COACH_DEFS: CoachDef[] = [
+  { id: 'CO01', name: 'Sir Alex Ferguson', rating: 97, salaryM: 9.5, style: 'Man-management master', preferredFormation: '4-4-2' },
+  { id: 'CO02', name: 'Arsène Wenger', rating: 94, salaryM: 8.5, style: 'Attacking, technical football', preferredFormation: '4-4-2' },
+  { id: 'CO03', name: 'Carlo Ancelotti', rating: 95, salaryM: 9.0, style: 'Calm big-game operator', preferredFormation: '4-3-3' },
+  { id: 'CO04', name: 'Pep Guardiola', rating: 96, salaryM: 10.0, style: 'Positional play', preferredFormation: '4-3-3' },
+  { id: 'CO05', name: 'José Mourinho', rating: 93, salaryM: 8.5, style: 'Counter-attacking pragmatist', preferredFormation: '4-2-3-1' },
+  { id: 'CO06', name: 'Jürgen Klopp', rating: 93, salaryM: 8.0, style: 'Gegenpressing', preferredFormation: '4-3-3' },
+  { id: 'CO07', name: 'Marcello Lippi', rating: 90, salaryM: 6.5, style: 'Tactical flexibility', preferredFormation: '4-2-3-1' },
+  { id: 'CO08', name: 'Fabio Capello', rating: 89, salaryM: 6.0, style: 'Discipline and structure', preferredFormation: '4-4-2' },
+  { id: 'CO09', name: 'Diego Simeone', rating: 88, salaryM: 6.5, style: 'Defensive intensity', preferredFormation: '4-4-2' },
+  { id: 'CO10', name: 'Louis van Gaal', rating: 88, salaryM: 5.5, style: 'Total football school', preferredFormation: '4-3-3' },
+  { id: 'CO11', name: 'Ottmar Hitzfeld', rating: 87, salaryM: 5.5, style: 'Balanced, winning mentality', preferredFormation: '4-4-2' },
+  { id: 'CO12', name: 'Giovanni Trapattoni', rating: 85, salaryM: 4.5, style: 'Catenaccio organiser', preferredFormation: '4-4-2' },
+  { id: 'CO13', name: 'Unai Emery', rating: 84, salaryM: 4.5, style: 'Detail-obsessed preparer', preferredFormation: '4-2-3-1' },
+  { id: 'CO14', name: 'Mauricio Pochettino', rating: 83, salaryM: 4.0, style: 'High-energy pressing', preferredFormation: '4-2-3-1' },
+  { id: 'CO15', name: 'Luciano Spalletti', rating: 83, salaryM: 4.0, style: 'Fluid attacking shape', preferredFormation: '4-3-3' },
+  { id: 'CO16', name: 'Brendan Rodgers', rating: 80, salaryM: 3.2, style: 'Possession-based', preferredFormation: '4-3-3' },
+  { id: 'CO17', name: 'Rafa Benítez', rating: 80, salaryM: 3.0, style: 'Compact, structured', preferredFormation: '4-2-3-1' },
+  { id: 'CO18', name: 'Graham Potter', rating: 77, salaryM: 2.4, style: 'Modern, flexible', preferredFormation: '3-5-2' },
+  { id: 'CO19', name: 'Thomas Frank', rating: 76, salaryM: 2.2, style: 'Set-piece specialist', preferredFormation: '4-3-3' },
+  { id: 'CO20', name: 'Marco Silva', rating: 75, salaryM: 2.0, style: 'Organised, counter-pressing', preferredFormation: '4-2-3-1' },
+  { id: 'CO21', name: 'Nuno Espírito Santo', rating: 74, salaryM: 1.8, style: 'Defensive solidity', preferredFormation: '5-3-2' },
+  { id: 'CO22', name: 'Ruud van Nistelrooy', rating: 70, salaryM: 1.4, style: 'Rising young coach', preferredFormation: '4-3-3' },
+];
+
+/* ---------------------- Sponsorship & TV deal templates ------------------- */
+/** Base sponsor / broadcast deal values (multiplied by club reputation & league pool). */
+export const SPONSOR_TEMPLATES: { tier: string; mult: number; label: string }[] = [
+  { tier: 'Local', mult: 0.55, label: 'regional sponsor' },
+  { tier: 'National', mult: 0.85, label: 'national brand' },
+  { tier: 'Global', mult: 1.25, label: 'global partner' },
+];
+export const TV_TEMPLATES: { tier: string; mult: number; label: string }[] = [
+  { tier: 'Standard', mult: 0.75, label: 'standard rights package' },
+  { tier: 'Enhanced', mult: 1.0, label: 'enhanced rights package' },
+  { tier: 'Premium', mult: 1.35, label: 'premium live rights package' },
+];
 
 /* ------------------------------- Skills (30) ------------------------------ */
 export const SKILL_DEFS: SkillDef[] = [
@@ -215,6 +287,17 @@ export const ECONOMY = {
   superCupWinnerM: 4,
   domesticCupWinnerM: 3.5,
   domesticCupRunnerM: 1.8,
+  /* v5: sponsorship / live TV / market income shares of the league TV pool */
+  sponsorShareOfPool: 0.42,
+  tvLiveShareOfPool: 0.55,
+  marketShareOfPool: 0.12,
+  /* v5: stadium upgrade (level 1..5) cost and capacity/ticket effect */
+  stadiumUpgradeCostM: [4, 9, 16, 26, 40] as number[],
+  stadiumCapacityPerLevel: 0.14,
+  stadiumTicketPerLevel: 0.12,
+  stadiumMaxLevel: 5,
+  /* v5: coach rating -> team strength bonus: 1 + (rating - 60)/100 * coachBonusScale */
+  coachBonusScale: 0.12,
 };
 
 export const NATIONALITIES = [

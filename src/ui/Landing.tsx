@@ -14,6 +14,7 @@ import { buildCareerAbilities } from '../core/newGame';
 import { RNG } from '../core/util';
 import { abilityLabel, t } from '../i18n';
 import { Badge, Card, Crest, Ovr, Modal, cls } from './common';
+import { InstallButton } from './InstallGuide';
 import { isAuthUnavailable, isAnonymousDisabled } from '../firebase/client';
 import type { AbilityKey, GameMode, Position, SeedData } from '../core/types';
 
@@ -112,10 +113,11 @@ export default function Landing() {
           <span className="brand-logo">⚽</span>
           <Badge tone={status.configured ? 'green' : 'amber'} dot>{status.configured ? t('online', language) : t('offline', language)}</Badge>
           <button className="btn sm ghost" onClick={() => setLanguage(language === 'en' ? 'my' : 'en')}>{language === 'en' ? 'မြန်မာ' : 'English'}</button>
+          <InstallButton />
         </div>
         <h1>European Football Simulator</h1>
         <p>
-          2002 → 2026. {seed.meta.totalPlayers} players · {seed.clubs.length} clubs · 5 leagues · 30 skills · {seed.agents.length} agents.
+          2002 → 2026. {seed.meta.totalPlayers} players · {seed.clubs.length} clubs · {seed.leagues.length} leagues in two tiers · 30 skills · {seed.agents.length} agents.
           {status.configured
             ? user
               ? ` Cloud saves: ${user.isAnonymous ? 'guest account' : user.email ?? user.displayName ?? 'signed in'} · project ${status.projectId}`
@@ -275,7 +277,8 @@ export default function Landing() {
               <div className="card-title">{mode === 'career' ? 'Starting club' : 'Club to manage'}</div>
               <div className="row" style={{ gap: 8 }}>
                 <select className="select" value={leagueId} onChange={(e) => { setLeagueId(e.target.value); const first = seed.clubs.find((c) => c.leagueId === e.target.value); if (first) setClubId(first.id); }}>
-                  {seed.leagues.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.country})</option>)}
+                  <optgroup label="Tier 1">{seed.leagues.filter((l) => (l.tier ?? 1) === 1).map((l) => <option key={l.id} value={l.id}>{l.name} ({l.country})</option>)}</optgroup>
+                  <optgroup label="Tier 2">{seed.leagues.filter((l) => (l.tier ?? 1) === 2).map((l) => <option key={l.id} value={l.id}>{l.name} ({l.country})</option>)}</optgroup>
                 </select>
                 <Badge tone="blue">{clubs.length} clubs</Badge>
               </div>

@@ -5,12 +5,14 @@
 import type { GameSave, LeagueTableRow, NpcState, SeedData, SeasonHistory } from './types';
 import { RNG, clamp, round1, uid } from './util';
 import { applyNpcGrowth, classWithPrimeWindow, npcFromSeed, playerValueM, wageKFor } from './abilities';
-import { leagueFormatForYear } from './constants';
+import { leagueFormatForYear, leagueTeamCountFor, leagueById } from './constants';
 import { generateSeason, leagueTeamsForSeason, sortTable, euroSlotForPosition, DOMESTIC_CUP, EURO_COMP_IDS } from './calendar';
 import { recomputeWageBill, seasonFinanceReport } from './economy';
 import { addNews, pushSocial } from './media';
 import { buildAutoLineup } from './lineup';
 import { generateCareerOffers, refreshAgentForCareer, refreshCareerClass, tickAcademy } from './career';
+import { clearNewDebutFlags, promoteFuturePlayers } from './pool';
+import { dealOffersFor } from './economy';
 
 export interface SeasonEndReport {
   season: number;
@@ -19,7 +21,7 @@ export interface SeasonEndReport {
   trophies: string[];
   promotion?: boolean;
   relegated?: boolean;
-  finance?: { tvM: number; prizeM: number; jerseyM: number; totalM: number };
+  finance?: { tvM: number; prizeM: number; jerseyM: number; sponsorM: number; tvLiveM: number; marketM: number; totalM: number };
   player?: { goals: number; assists: number; apps: number; avgRating: number; awards: string[] };
   npcGrowth: { name: string; age: number; delta: number; rating: number }[];
   youthPromoted: string[];
@@ -56,24 +58,44 @@ export function endSeason(save: GameSave, seed: SeedData, rng: RNG): SeasonEndRe
   // league title from table (covers the managed league)
   if (table[0]?.clubId === myClubId && !trophies.includes(league.name)) trophies.push(league.name);
 
-  // ---- promotion / relegation ----
+  // ---- promotion / relegation between partner divisions (v5 two-tier pyramid) ----
   const relegated = pos > table.length - fmt.relegation;
   let promotion = false;
   let newLeagueId = leagueId;
-  if (relegated) {
-    newLeagueId = `${leagueId}2`;
+  const feeder = league.relegationLeagueId ? leagueById(league.relegationLeagueId) : undefined;
+  const parent = league.partnerId ? leagueById(league.partnerId) : undefined;
+  if (relegated && feeder) {
+    newLeagueId = feeder.id;
     headlines.push(`${myClub?.name} relegated from the ${league.name} after finishing ${pos}${ordinal(pos)}.`);
-  } else if (trophies.includes(league.name) || (pos <= fmt.teams - fmt.relegation && leagueId.endsWith('2'))) {
-    // (tier-2 clubs are not simulated as full leagues; promotion only relevant if managed club is in a tier-2 division)
-    if (leagueId.endsWith('2') && pos <= league.promotionSlots) { promotion = true; newLeagueId = leagueId.slice(0, -1); headlines.push(`${myClub?.name} win promotion!`); }
+  } else if (feeder && !relegated) {
+    // top tier: swap with the feeder division's best clubs (relegated from here go down, promoted come up)
+    const feederTable = finalLeagueTable(save, feeder.id);
+    const up = feederTable.slice(0, feeder.promotionSlots).map((r) => r.clubId);
+    const down = table.slice(table.length - fmt.relegation).map((r) => r.clubId);
+    for (const id of up) { const c = seed.clubs.find((x) => x.id === id); if (c) c.leagueId = league.id; }
+    for (const id of down) { const c = seed.clubs.find((x) => x.id === id); if (c) c.leagueId = feeder.id; }
+    if (up.includes(myClubId)) { promotion = true; newLeagueId = league.id; }
+  } else if (league.tier === 2 && parent && pos <= league.promotionSlots) {
+    // the managed club finished in a promotion place of a tier-2 division
+    promotion = true;
+    newLeagueId = parent.id;
+    headlines.push(`${myClub?.name} win promotion to the ${parent.name}!`);
+  } else if (league.tier === 2 && parent) {
+    // parent division's bottom clubs drop into this feeder division
+    const parentTable = finalLeagueTable(save, parent.id);
+    const pfmt = leagueFormatForYear(parent, save.season);
+    const down = parentTable.slice(parentTable.length - pfmt.relegation).map((r) => r.clubId);
+    const up = table.slice(0, league.promotionSlots).map((r) => r.clubId);
+    for (const id of down) { const c = seed.clubs.find((x) => x.id === id); if (c) c.leagueId = league.id; }
+    for (const id of up) { const c = seed.clubs.find((x) => x.id === id); if (c) c.leagueId = parent.id; }
   }
   if (myClub && newLeagueId !== leagueId) {
     myClub.leagueId = newLeagueId;
     if (save.player) save.player.leagueId = newLeagueId;
     if (save.manager) save.manager.clubId = myClubId;
-    headlines.push(newLeagueId.endsWith('2') ? `${myClub.name} will play in the second tier next season.` : `${myClub.name} are promoted to the top flight!`);
+    const nl = leagueById(newLeagueId);
+    headlines.push(`${myClub.name} will play in the ${nl?.name ?? newLeagueId} next season.`);
   }
-  // reset league for relegated club: if demoted, bring it back next season through the league pool (handled by leagueTeamsForSeason on next gen)
 
   // ---- finance report ----
   let finance: SeasonEndReport['finance'];
@@ -81,8 +103,9 @@ export function endSeason(save: GameSave, seed: SeedData, rng: RNG): SeasonEndRe
     const rep = seasonFinanceReport(seed, save.finance, myClubId, table, leagueId);
     finance = rep;
     save.finance.transferSpendM = 0; save.finance.transferRevenueM = 0; save.finance.tvRevenueM = 0; save.finance.ticketRevenueM = 0; save.finance.jerseyRevenueM = 0; save.finance.prizeRevenueM = 0;
+    save.finance.sponsorRevenueM = 0; save.finance.tvLiveRevenueM = 0; save.finance.marketRevenueM = 0;
     recomputeWageBill(save.finance, myClubId, save.npc);
-    headlines.push(`Season finance: TV ${gbpM(rep.tvM)}, prize ${gbpM(rep.prizeM)}, jersey ${gbpM(rep.jerseyM)} — total ${gbpM(rep.totalM)}.`);
+    headlines.push(`Season finance: TV ${gbpM(rep.tvM)}, prize ${gbpM(rep.prizeM)}, jersey ${gbpM(rep.jerseyM)}, sponsor ${gbpM(rep.sponsorM)}, live TV ${gbpM(rep.tvLiveM)}, market ${gbpM(rep.marketM)} — total ${gbpM(rep.totalM)}.`);
   }
 
   // ---- player season review ----
@@ -192,15 +215,28 @@ export function endSeason(save: GameSave, seed: SeedData, rng: RNG): SeasonEndRe
 
   // ---- reset season state for the next season ----
   save.season += 1;
+  save.currentYear = save.season;
   save.currentSeasonIndex += 1;
   save.dayIndex = 0;
   save.currentDate = `${save.season}-07-01`;
   save.seasonPhase = 'pre_season';
+
+  // ---- v5: clear NEW DEBUT badges, introduce players whose debutYear has arrived ----
+  clearNewDebutFlags(save);
+  const debuted = promoteFuturePlayers(save, save.season, rng);
+  if (debuted.length) {
+    const names = debuted.slice(0, 6).map((n) => n.name).join(', ');
+    headlines.push(`${debuted.length} new debut(s) in ${save.season}: ${names}${debuted.length > 6 ? ', …' : ''}.`);
+    addNews(save, { category: 'season', title: `${debuted.length} players make their debut in ${save.season}`, body: `${debuted.slice(0, 12).map((n) => `${n.name} (${n.position}, ${n.age})`).join(', ')}${debuted.length > 12 ? ` and ${debuted.length - 12} more` : ''} enter the league.` });
+    save.stopTriggers.push({ id: uid('ST'), day: 0, kind: 'new_debut', title: `${debuted.length} NEW DEBUT${debuted.length > 1 ? 'S' : ''} in ${save.season}`, body: debuted.slice(0, 10).map((n) => `${n.name} — ${n.position}, ${n.age} yrs, OVR ${n.rating} (${seed.clubs.find((c) => c.id === n.clubId)?.name ?? n.leagueId})`).join(' · '), refId: debuted[0].id });
+  }
+  // refresh the club's deal offers for the new season (not auto-signed)
+  if (save.finance && myClub) save.finance.dealSeason = save.season;
   const next = generateSeason(seed, save.season, rng);
   save.fixtures = next.fixtures;
   save.competitions = next.competitions;
   save.transfers = save.transfers.filter((t) => t.status === 'pending');
-  const keptTriggers = save.stopTriggers.filter((t) => t.kind === 'career_offer' || t.kind === 'promotion' || t.kind === 'contract');
+  const keptTriggers = save.stopTriggers.filter((t) => t.kind === 'career_offer' || t.kind === 'promotion' || t.kind === 'contract' || t.kind === 'new_debut');
   save.stopTriggers = keptTriggers;
   save.interviews = save.interviews.filter((i) => i.resolved);
   // career: reset per-season academy counters, keep only fresh offers
@@ -210,6 +246,7 @@ export function endSeason(save: GameSave, seed: SeedData, rng: RNG): SeasonEndRe
     save.manager.lineup = buildAutoLineup(seed, save.manager.formation, myClubId, save.npc, save.player);
     save.manager.transferBudgetM = round1((save.finance?.balanceM ?? 0) * 0.6);
   }
+  void dealOffersFor; void leagueTeamCountFor;
   addNews(save, { category: 'season', title: `${save.season}-${String((save.season + 1) % 100).padStart(2, '0')} season begins`, body: headlines.join(' ') || 'A new campaign kicks off.' });
   pushSocial(save, { kind: 'headline', author: 'European Football Simulator', text: `New season, new dreams. ${save.season}-${String((save.season + 1) % 100).padStart(2, '0')} is here!`, tone: 'positive', likes: 200 });
   return { season: save.season - 1, leaguePosition: pos, leaguePoints: myRow?.points ?? 0, trophies, promotion, relegated, finance, player: playerRep, npcGrowth, youthPromoted, headlines };

@@ -61,12 +61,12 @@ export function normalizePhaseName(raw: string): GrowthBracket['phase'] {
 
 /** Normalize club name aliases and OCR typos. */
 const CLUB_ALIASES: Record<string, string> = {
-  'psg': 'PSG', 'paris saint germain': 'PSG', 'paris saint-germain': 'PSG',
+  'psg': 'PSG', 'paris saint germain': 'PSG', 'paris saint-germain': 'PSG', 'paris sg': 'PSG',
   'man utd': 'Manchester United', 'man united': 'Manchester United', 'manchester utd': 'Manchester United',
   'man city': 'Manchester City', 'mancity': 'Manchester City',
   'atletico madrid': 'Atlético Madrid', 'atletico de madrid': 'Atlético Madrid', 'athletico madrid': 'Atlético Madrid',
-  'athletic club': 'Athletic Bilbao', 'athletic bilbao': 'Athletic Bilbao',
-  'as roma': 'AS Roma', 'roma': 'Roma', 'inter': 'Inter Milan', 'internazionale': 'Inter Milan', 'inter milan': 'Inter Milan',
+  'athletic club': 'Athletic Bilbao', 'athletic bilbao': 'Athletic Bilbao', 'athletic': 'Athletic Bilbao',
+  'as roma': 'AS Roma', 'roma': 'AS Roma', 'inter': 'Inter Milan', 'internazionale': 'Inter Milan', 'inter milan': 'Inter Milan',
   'bayern': 'Bayern Munich', 'fc bayern': 'Bayern Munich', 'bayern munchen': 'Bayern Munich', 'bayern münchen': 'Bayern Munich',
   'dortmund': 'Borussia Dortmund', 'borussia dortmund': 'Borussia Dortmund', 'bvb': 'Borussia Dortmund',
   'leverkusen': 'Bayer Leverkusen', 'bayer 04 leverkusen': 'Bayer Leverkusen',
@@ -81,14 +81,26 @@ const CLUB_ALIASES: Record<string, string> = {
   'werder': 'Werder Bremen', 'wolfsburg': 'Wolfsburg', 'vfl wolfsburg': 'Wolfsburg', 'hamburg': 'Hamburg', 'hamburger sv': 'Hamburg',
   'kaiserslautern': 'Kaiserslautern', '1. fc kaiserslautern': 'Kaiserslautern',
   'lens': 'Lens', 'rc lens': 'Lens', 'lille': 'Lille', 'los': 'Lille', 'lyon': 'Lyon', 'olympique lyonnais': 'Lyon',
-  'marseille': 'Marseille', 'olympique de marseille': 'Marseille', 'monaco': 'Monaco', 'as monaco': 'Monaco',
+  'marseille': 'Marseille', 'olympique de marseille': 'Marseille', 'olympique marseille': 'Marseille', 'monaco': 'Monaco', 'as monaco': 'Monaco',
   'nice': 'Nice', 'ogc nice': 'Nice', 'rennes': 'Rennes', 'stade rennais': 'Rennes', 'guingamp': 'Guingamp', 'bordeaux': 'Bordeaux',
   'psv': 'PSV', 'psv eindhoven': 'PSV', 'palermo': 'Palermo', 'parma': 'Parma', 'fiorentina': 'Fiorentina', 'napoli': 'Napoli',
   'lazio': 'Lazio', 'ss lazio': 'Lazio', 'juventus': 'Juventus', 'juve': 'Juventus', 'ac milan': 'AC Milan', 'milan': 'AC Milan',
   'torino': 'Torino', 'atalanta': 'Atalanta', 'sevilla': 'Sevilla', 'valencia': 'Valencia', 'villarreal': 'Villarreal',
-  'mallorca': 'Mallorca', 'everton': 'Everton', 'aston villa': 'Aston Villa', 'brighton': 'Brighton', 'southampton': 'Southampton',
+  'mallorca': 'Mallorca', 'everton': 'Everton', 'aston villa': 'Aston Villa', 'tottenham': 'Tottenham', 'brighton': 'Brighton', 'southampton': 'Southampton',
   'arsenal': 'Arsenal', 'chelsea': 'Chelsea', 'liverpool': 'Liverpool', 'barcelona': 'Barcelona', 'barca': 'Barcelona',
-  'real madrid': 'Real Madrid', 'madrid': 'Real Madrid',
+  /* v5 tier-2 clubs + aliases */
+  'ajax': 'Ajax', 'afc ajax': 'Ajax', 'feyenoord': 'Feyenoord', 'benfica': 'Benfica', 'sl benfica': 'Benfica',
+  'porto': 'FC Porto', 'fc porto': 'FC Porto', 'sporting': 'Sporting CP', 'sporting cp': 'Sporting CP', 'sporting lisbon': 'Sporting CP',
+  'anderlecht': 'Anderlecht', 'rsc anderlecht': 'Anderlecht', 'club brugge': 'Club Brugge', 'brugge': 'Club Brugge',
+  'genk': 'Genk', 'krc genk': 'Genk', 'gent': 'Gent', 'kaa gent': 'Gent', 'royal antwerp': 'Royal Antwerp', 'antwerp': 'Royal Antwerp',
+  'standard liege': 'Standard Liège', 'standard liège': 'Standard Liège', 'union sg': 'Union SG', 'union saint-gilloise': 'Union SG',
+  'besiktas': 'Beşiktaş', 'beşiktaş': 'Beşiktaş', 'fenerbahce': 'Fenerbahçe', 'fenerbahçe': 'Fenerbahçe', 'galatasaray': 'Galatasaray', 'trabzonspor': 'Trabzonspor',
+  'brentford': 'Brentford', 'burnley': 'Burnley', 'hull city': 'Hull City', 'hull': 'Hull City', 'norwich city': 'Norwich City', 'norwich': 'Norwich City',
+  'queens park rangers': 'Queens Park Rangers', 'qpr': 'Queens Park Rangers', 'reading': 'Reading', 'sheffield united': 'Sheffield United',
+  'middlesbrough': 'Middlesbrough', 'leeds united': 'Leeds United', 'leeds': 'Leeds United',
+  'blackburn rovers': 'Blackburn Rovers', 'blackburn': 'Blackburn Rovers', 'leicester city': 'Leicester City',
+  'west ham': 'West Ham',
+  'real madrid': 'Real Madrid',
 };
 
 export function normalizeClubName(raw: string): string {
@@ -99,6 +111,11 @@ export function normalizeClubName(raw: string): string {
 
 export function normalizeLeagueName(raw: string): string {
   const t = String(raw ?? '').trim().toLowerCase();
+  if (t.includes('eredivisie')) return 'Eredivisie';
+  if (t.includes('primeira')) return 'Primeira Liga';
+  if (t.includes('championship')) return 'EFL Championship';
+  if (t.includes('belgian') || t.includes('jupiler')) return 'Belgian Pro League';
+  if (t.includes('süper') || t.includes('super lig') || t.includes('superlig') || t.includes('süperlig')) return 'Süper Lig';
   if (t.includes('premier')) return 'Premier League';
   if (t.includes('liga') || t.includes('laliga')) return 'La Liga';
   if (t.includes('serie')) return 'Serie A';
@@ -188,7 +205,10 @@ const NATIONALITY_HINTS: [RegExp, string][] = [
 
 export function guessNationality(name: string, leagueId: string): string {
   for (const [re, nat] of NATIONALITY_HINTS) if (re.test(name)) return nat;
-  const byLeague: Record<string, string> = { PL: 'England', LL: 'Spain', SA: 'Italy', BL: 'Germany', L1: 'France' };
+  const byLeague: Record<string, string> = {
+    PL: 'England', LL: 'Spain', SA: 'Italy', BL: 'Germany', L1: 'France',
+    ERE: 'Netherlands', PRI: 'Portugal', CHA: 'England', BEL: 'Belgium', SUL: 'Turkey',
+  };
   return byLeague[leagueId] ?? 'England';
 }
 
@@ -219,6 +239,9 @@ export function normalizePlayers(rawPlayers: RawSeed['players'], tiers: { name: 
       audit.push({ id: `fix-club-${id}`, scope: 'players', field: 'club', recordId: id, before: rp.club, after: clubName, reason: 'Club alias normalized', severity: 'info', autoFixed: true });
     }
     const leagueId = leagueByName.get(leagueName) ?? 'PL';
+    if (!leagueByName.has(leagueName)) {
+      audit.push({ id: `fix-league-${id}`, scope: 'players', field: 'league', recordId: id, before: String(rp.league ?? ''), after: 'Premier League', reason: 'Unknown league name; defaulted to the Premier League', severity: 'warning', autoFixed: true });
+    }
     const { abilities, fixed } = normalizeAbilities(rp.abilities as any, position);
     if (fixed.length) {
       audit.push({ id: `fix-ab-${id}`, scope: 'players', field: 'abilities', recordId: id, before: fixed.join(','), after: 'defaults filled', reason: 'Missing ability values filled from position defaults', severity: 'warning', autoFixed: true });
@@ -314,12 +337,12 @@ export function buildManualChecklist(audit: OcrFix[], stats: DataAudit['stats'],
   const list: DataAudit['manualChecklist'] = [];
   list.push({
     id: 'chk-decline-p182', area: 'players.declineStartAge', severity: 'warning',
-    issue: 'P182 (Oliver Santos, GK, AS Roma) has declineStartAge = 41, an outlier outside 24–38.',
+    issue: 'P182 (Oliver Santos, GK, AS Roma) has declineStartAge = 41 in the v3 seed, an outlier outside 24–38 (v5 re-export may already be clean).',
     action: 'Auto-clamped to 35 during normalization. Confirm the intended value in the source file.',
   });
   list.push({
     id: 'chk-ocr-age-ranges', area: 'progressionSystem.npcAutoGrowthByAge.ageRange', severity: 'warning',
-    issue: 'OCR-corrupted ranges: "JJ - Jງ" (Rising, 22–25), "JE - Je s" (Veteran, 30–32), "၃၀ ၃၂ နှစ်" (Veteran, 30–32) and Ligue 1 "၁၀၁၂ ၅၀".',
+    issue: 'OCR-corrupted ranges seen in the source sheet: "JJ - Jງ" (Rising, 22–25), "JE - Je s" (Veteran, 30–32), "၃၀ ၃၂ နှစ်" (Veteran, 30–32) and Ligue 1 "၁၀၁၂ ၅၀".',
     action: 'Normalized to 22–25 / 30–32 / 30–32 and Ligue 1 18 teams from 2023-24. Clean the raw JSON strings if you re-export.',
   });
   list.push({
@@ -334,18 +357,18 @@ export function buildManualChecklist(audit: OcrFix[], stats: DataAudit['stats'],
   });
   list.push({
     id: 'chk-clubs-without-gk', area: 'players.club', severity: 'warning',
-    issue: `${stats.clubsWithoutGk} of ${clubCount} clubs have no goalkeeper in the 300-player sample.`,
+    issue: `${stats.clubsWithoutGk} of ${clubCount} clubs have no goalkeeper in the curated sample.`,
     action: 'Squads are topped up with generated squad-filler players at new-game time so every club fields a GK.',
   });
   list.push({
     id: 'chk-club-league-mislabels', area: 'players.league / players.club', severity: 'warning',
-    issue: 'The uploaded JSON lists several clubs under the wrong league (e.g. Borussia Dortmund, Bayern Munich, Mallorca, Kaiserslautern under La Liga).',
-    action: 'CLUB_LEAGUE_OVERRIDE in seedBuilder.ts reassigns each club to its registered league (54 player rows corrected).',
+    issue: 'Earlier seeds listed several clubs under the wrong league (e.g. Borussia Dortmund, Bayern Munich, Mallorca, Kaiserslautern under La Liga).',
+    action: 'CLUB_LEAGUE_OVERRIDE in seedBuilder.ts reassigns each club to its registered league; v5 rows are already consistent.',
   });
   list.push({
     id: 'chk-league-sizes', area: 'clubs.leagueId', severity: 'info',
-    issue: 'Only 58 clubs exist in the sample while the five leagues require 20/20/20/18/18 (96) clubs.',
-    action: 'Missing top-flight slots are filled with generated clubs marked isGenerated (38 clubs) so every league has its full size.',
+    issue: 'The Big Five require 20/20/20/18/18 (96) clubs; the curated sample has fewer distinct clubs.',
+    action: 'Missing top-flight slots are filled with generated clubs marked isGenerated so every league has its full size.',
   });
   list.push({
     id: 'chk-decline-outliers', area: 'players.declineStartAge', severity: 'warning',
@@ -359,18 +382,39 @@ export function buildManualChecklist(audit: OcrFix[], stats: DataAudit['stats'],
   });
   list.push({
     id: 'chk-duplicate-club-alias', area: 'players.club', severity: 'info',
-    issue: 'Both "AS Roma" and "Roma" exist as separate clubs in the sample.',
-    action: 'Merged under AS Roma via CLUB_ALIASES. Confirm no other alias pairs remain.',
+    issue: 'Alias pairs such as "AS Roma"/"Roma", "Tottenham"/"Tottenham Hotspur", "PSG"/"Paris Saint-Germain" exist in the sample.',
+    action: 'Merged under one canonical club via CLUB_ALIASES (see chk-v5-club-aliases).',
   });
   list.push({
     id: 'chk-positions-ss-lm-rm', area: 'players.position', severity: 'info',
-    issue: 'Positions SS (4), LM (2), RM (2) are outside the 4 role groups in spec §2 (ST/CF/Winger, CAM/CM/CDM, CB/FB, GK).',
+    issue: 'Positions SS, LM and RM are outside the 4 role groups in spec §2 (ST/CF/Winger, CAM/CM/CDM, CB/FB, GK).',
     action: 'Kept in data; mapped to nearest role group (SS→ST, LM/RM→LW/RW) for line-ups and skill pools.',
   });
   list.push({
     id: 'chk-ts-shop-currency', area: 'timeSkipTokenShop', severity: 'info',
     issue: 'TS token shop prices are in MMK/USD while the in-game economy is £ GBP.',
     action: 'Shop kept as real-money packs (MMK/USD) and the game economy stays in GBP; no conversion is applied.',
+  });
+  /* ---- v5: 10 leagues in two tiers, 786 curated players, future pool ---- */
+  list.push({
+    id: 'chk-v5-league-tiers', area: 'leagues.tier', severity: 'info',
+    issue: 'v5 adds five tier-2 leagues (Eredivisie, Primeira Liga, EFL Championship, Belgian Pro League, Süper Lig) alongside the Big Five.',
+    action: 'Each tier-2 division is simulated as a full league and paired with a tier-1 partner (ERE→BL, PRI→LL, CHA→PL, BEL→L1) for promotion/relegation; Süper Lig plays as a standalone second tier.',
+  });
+  list.push({
+    id: 'chk-v5-club-aliases', area: 'players.club', severity: 'info',
+    issue: 'v5 repeats ten clubs under two names (Tottenham/Tottenham Hotspur, PSG/Paris Saint-Germain, Lyon/Olympique Lyonnais, Athletic Club/Athletic Bilbao, West Ham/West Ham United, Wolfsburg/VfL Wolfsburg, AS Monaco/Monaco, Marseille/Olympique Marseille, PSV/PSV Eindhoven, Roma/AS Roma).',
+    action: 'CLUB_ALIASES merges each pair into one club. Six clubs appear in both a tier-1 and a tier-2 league (PSV, Leicester City, Aston Villa, Wolves, Leeds United, Blackburn Rovers); each player keeps the league listed for his row.',
+  });
+  list.push({
+    id: 'chk-v5-debut-year-pool', area: 'players.debutYear', severity: 'info',
+    issue: `${stats.leagues && Object.keys(stats.leagues).length > 5 ? 'Players with debutYear after 2002' : 'Later-debut players'} are not active in 2002; their age at debut is startingAge and they enter the league in their debutYear.`,
+    action: 'They are held in save.futurePool and introduced as NPCs on their debutYear with a NEW DEBUT badge. NPC growth/decline starts at that point.',
+  });
+  list.push({
+    id: 'chk-v5-tier2-sizes', area: 'clubs.leagueId', severity: 'info',
+    issue: 'Tier-2 leagues have 3–7 curated clubs each but the formats require 18/18/24/16/18 (94) clubs.',
+    action: 'Remaining tier-2 places are filled with generated clubs (isGenerated) so every division has a full fixture list.',
   });
   return list;
 }

@@ -247,7 +247,8 @@ export function classWithPrimeWindow(rating: number, season: number, primeStart:
 
 /** Convert a seed player into a live NPC state for the save. */
 export function npcFromSeed(p: SeedPlayer, seasonStartYear: number, rng: RNG): NpcState {
-  const ageNow = clamp(p.startingAge + (seasonStartYear - p.debutYear), 16, 42);
+  // The seed stores the age at the player's debut season; later seasons derive the current age.
+  const ageNow = clamp(p.startingAge + Math.max(0, seasonStartYear - p.debutYear), 16, 42);
   const yearsSinceDebut = Math.max(0, seasonStartYear - p.debutYear);
   // approximate progression toward potential for later seasons
   const rating = p.debutYear === 2002 ? p.rating : Math.round(p.rating + Math.min(p.potential - p.rating, yearsSinceDebut * 1.2));
@@ -258,5 +259,6 @@ export function npcFromSeed(p: SeedPlayer, seasonStartYear: number, rng: RNG): N
     xp: p.xp, xpToNextLevel: p.xpToNextLevel, availableAbilityPoints: p.availableAbilityPoints,
     form: 6 + rng.float(0, 1.5), morale: 70 + rng.int(-10, 15), seasonGoals: 0, seasonAssists: 0, careerGoals: 0, careerAssists: 0,
     seasonApps: 0, valueM: playerValueM(rating, ageNow, p.potential), wageK: wageKFor(rating, ageNow), growthModifier: 1,
+    debutYear: p.debutYear, isNewDebut: seasonStartYear === p.debutYear, awaySquad: p.awaySquad || undefined,
   };
 }

@@ -63,11 +63,11 @@ export default function SeedPanel() {
                 <thead><tr><th>League</th><th>Country</th><th className="num">Clubs</th><th className="num">Players</th><th>Format</th></tr></thead>
                 <tbody>
                   {clubsByLeague.map((l) => (
-                    <tr key={l.id}><td><b>{l.name}</b> <span className="tiny muted">{l.id}</span></td><td>{l.country}</td><td className="num">{l.count}</td><td className="num">{seed.audit.stats.leagues[l.id] ?? '—'}</td><td className="small muted">{l.teams} teams · {l.relegation} relegated</td></tr>
+                    <tr key={l.id}><td><b>{l.name}</b> <Badge tone={(l.tier ?? 1) === 1 ? 'blue' : 'purple'}>T{l.tier ?? 1}</Badge> <span className="tiny muted">{l.id}</span></td><td>{l.country}</td><td className="num">{l.count}</td><td className="num">{seed.audit.stats.leagues[l.id] ?? '—'}</td><td className="small muted">{l.teams} teams · {l.relegation} relegated</td></tr>
                   ))}
                 </tbody>
               </table>
-              <div className="tiny muted" style={{ marginTop: 8 }}>Seed source has 300 curated players; squads are completed to 18+ players with ≥2 GKs per club. Historical sizes: Serie A 18 teams before 2004, Ligue 1 20 teams from 2023.</div>
+              <div className="tiny muted" style={{ marginTop: 8 }}>Seed source has {seed.players.filter((p) => !p.generated).length} curated players across {seed.leagues.length} leagues in two tiers (tier 1: England, Spain, Italy, Germany, France; tier 2: Netherlands, Portugal, England Championship, Belgium, Turkey); squads are completed to 18+ players with ≥2 GKs per club. Players debut in their debutYear (2002–2025) — later debutants join the pool and are promoted at season rollover. Historical sizes: Serie A 18 teams before 2004, Ligue 1 20 teams from 2023.</div>
             </Card>
             <Card title="Data quality">
               <div className="grid g2" style={{ gap: 8 }}>

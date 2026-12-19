@@ -1,5 +1,5 @@
 /* ============================================================================
- * Tables & fixtures: league tables (all 5 leagues), European competitions,
+ * Tables & fixtures: league tables (all 10 leagues across two tiers), European competitions,
  * domestic cups, and a fixture list for the managed club.
  * ========================================================================== */
 import React, { useMemo, useState } from 'react';
@@ -50,8 +50,14 @@ export default function Tables() {
 
       {tab === 'table' && (
         <>
-          <div className="tabs">
-            {leagues.map((l) => <button key={l.id} className={cls('tab', compId === l.id && 'active')} onClick={() => setCompId(l.id)}>{l.name} {l.id === myClub?.leagueId ? '★' : ''}</button>)}
+          <div className="tabs" style={{ flexWrap: 'wrap' }}>
+            {leagues.filter((l) => (l.tier ?? 1) === 1).map((l) => <button key={l.id} className={cls('tab', compId === l.id && 'active')} onClick={() => setCompId(l.id)}>{l.name} {l.id === myClub?.leagueId ? '★' : ''}</button>)}
+          </div>
+          <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+            <Badge tone="blue">Tier 2</Badge>
+            <div className="tabs" style={{ flexWrap: 'wrap' }}>
+              {leagues.filter((l) => (l.tier ?? 1) === 2).map((l) => <button key={l.id} className={cls('tab', compId === l.id && 'active')} onClick={() => setCompId(l.id)}>{l.name} {l.id === myClub?.leagueId ? '★' : ''}</button>)}
+            </div>
           </div>
           <Card title={`${comp?.name ?? ''} ${comp?.name ? `— Season ${save.season}-${String((save.season + 1) % 100).padStart(2, '0')}` : ''}`} right={<span>{leagues.find((l) => l.id === compId)?.country} · {table.length} teams · relegation: {leagues.find((l) => l.id === compId)?.relegationNote}</span>}>
             {table.length === 0 ? <Empty>No table for this competition yet.</Empty> : (
@@ -61,7 +67,7 @@ export default function Tables() {
                   {table.map((r, i) => {
                     const c = seed.clubs.find((x) => x.id === r.clubId);
                     const rel = i >= table.length - (leagues.find((l) => l.id === compId)?.relegation ?? 0);
-                    const eu = i < 4;
+                    const eu = (leagues.find((l) => l.id === compId)?.tier ?? 1) === 1 && i < 4;
                     return (
                       <tr key={r.clubId} className={cls(r.clubId === myId && 'me')}>
                         <td><span className="row" style={{ gap: 4 }}><span style={{ width: 3, height: 16, borderRadius: 2, background: eu ? 'var(--accent)' : rel ? 'var(--red)' : 'transparent' }} />{i + 1}</span></td>
@@ -75,7 +81,7 @@ export default function Tables() {
                 </tbody>
               </table>
             )}
-            <div className="tiny muted" style={{ marginTop: 8 }}>Green bar: Champions League places · Red bar: relegation zone (position-dependent). League sizes follow the historical format for {save.season}: Serie A 18 teams until 2004, Ligue 1 20 teams from 2023.</div>
+            <div className="tiny muted" style={{ marginTop: 8 }}>Green bar: Champions League places (tier 1 only) · Red bar: relegation zone. Tier 1 bottom clubs are relegated to their feeder league; tier 2 top clubs are promoted to their partner league. League sizes follow the historical format for {save.season}: Serie A 18 teams until 2004, Ligue 1 20 teams from 2023.</div>
           </Card>
         </>
       )}

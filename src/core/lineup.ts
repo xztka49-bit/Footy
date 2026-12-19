@@ -44,8 +44,12 @@ export function careerLineupRating(p: NonNullable<GameSave['player']>): number {
 export function buildAutoLineup(seed: SeedData, formation: FormationId, clubId: string, npcs: Record<string, NpcState>, careerPlayer?: GameSave['player']): string[] {
   const slots = FORMATIONS[formation]?.slots;
   if (!slots || !slots.length) return [];
-  const candidates: LineupCandidate[] = Object.values(npcs)
-    .filter((p) => p.clubId === clubId)
+  // v5: generated `awaySquad` fillers (loaned-out / reserve players) are used only when a
+  // club has fewer than 11 first-team players available (early-2002 squads are thin).
+  const pool = Object.values(npcs).filter((p) => p.clubId === clubId);
+  const firstTeam = pool.filter((p) => !p.awaySquad);
+  const usable = firstTeam.length >= 11 ? firstTeam : pool;
+  const candidates: LineupCandidate[] = usable
     .map((p) => ({ id: p.id, position: p.position, rating: p.rating, injured: !!p.injury }));
   const careerEligible = !!careerPlayer && careerPlayer.clubId === clubId;
   if (careerPlayer && careerEligible) {

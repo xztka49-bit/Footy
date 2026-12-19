@@ -259,6 +259,43 @@ export default function TriggerModals({ go }: { go: (p: PanelId) => void }) {
     );
   }
 
+  /* ---------------------------- new debut ---------------------------- */
+  if (trigger.kind === 'new_debut') {
+    const ids = save.newDebutIds ?? [];
+    const debutants = ids.map((id) => save.npc[id]).filter(Boolean);
+    return (
+      <Modal wide title={<span className="row">🌟 {trigger.title} <Badge tone="amber">NEW DEBUT</Badge></span>} onClose={dismiss}>
+        <p className="small muted" style={{ marginBottom: 10 }}>A new generation enters the league this season. These players make their first appearance — watch them in the squad and transfer lists.</p>
+        {debutants.length === 0 && <Empty>{trigger.body}</Empty>}
+        <div className="col" style={{ gap: 4, maxHeight: 340, overflowY: 'auto' }}>
+          {debutants.map((n) => {
+            const c = clubOf(n.clubId);
+            return (
+              <div key={n.id} className="row between" style={{ gap: 8, padding: '5px 0', borderBottom: '1px dashed var(--border)' }}>
+                <div className="row" style={{ gap: 8 }}>
+                  <Crest club={c} size={24} />
+                  <div className="col" style={{ gap: 1 }}>
+                    <span className="small"><b>{n.name}</b> <Badge tone="amber">NEW DEBUT</Badge></span>
+                    <span className="tiny muted">{n.position} · {n.age} yrs · {c?.name ?? n.leagueId} · {n.class}</span>
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 8 }}>
+                  <span className="small">OVR <b>{n.rating}</b></span>
+                  <span className="tiny muted">pot {n.potential}</span>
+                  <span className="small">£{n.valueM.toFixed(1)}m</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="row between" style={{ marginTop: 12 }}>
+          <button className="btn sm ghost" onClick={() => { dismiss(); go('transfers'); }}>Open Transfers</button>
+          <button className="btn primary" onClick={dismiss}>Continue</button>
+        </div>
+      </Modal>
+    );
+  }
+
   /* ---------------------------- season end ---------------------------- */
   if (trigger.kind === 'season_end') {
     return (
@@ -268,7 +305,7 @@ export default function TriggerModals({ go }: { go: (p: PanelId) => void }) {
             <div className="grid g4" style={{ marginBottom: 12 }}>
               <div className="stat-tile"><span className="l">League finish</span><span className="n">{report.leaguePosition}{['st', 'nd', 'rd'][report.leaguePosition - 1] ?? 'th'}</span><span className="t">{report.leaguePoints} pts</span></div>
               <div className="stat-tile"><span className="l">Trophies</span><span className="n">{report.trophies.length}</span><span className="t">{report.trophies.join(', ') || 'None this season'}</span></div>
-              {report.finance && <div className="stat-tile"><span className="l">Revenue</span><span className="n">£{report.finance.totalM.toFixed(1)}m</span><span className="t">TV £{report.finance.tvM.toFixed(1)}m · Prize £{report.finance.prizeM.toFixed(1)}m · Shirts £{report.finance.jerseyM.toFixed(1)}m</span></div>}
+              {report.finance && <div className="stat-tile"><span className="l">Revenue</span><span className="n">£{report.finance.totalM.toFixed(1)}m</span><span className="t">TV £{report.finance.tvM.toFixed(1)}m · Prize £{report.finance.prizeM.toFixed(1)}m · Shirts £{report.finance.jerseyM.toFixed(1)}m · Sponsor £{(report.finance.sponsorM ?? 0).toFixed(1)}m · Live TV £{(report.finance.tvLiveM ?? 0).toFixed(1)}m · Market £{(report.finance.marketM ?? 0).toFixed(1)}m</span></div>}
               {report.player && <div className="stat-tile"><span className="l">Your season</span><span className="n">{report.player.goals} G · {report.player.assists} A</span><span className="t">{report.player.apps} apps · avg {report.player.avgRating.toFixed(2)}</span></div>}
             </div>
             <div className="grid g2">

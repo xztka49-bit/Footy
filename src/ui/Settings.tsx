@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { seedForSave } from '../core/seed';
 import { useGameStore, clubNameOf } from '../state/store';
 import { Badge, Card } from './common';
+import { InstallButton } from './InstallGuide';
 import { t } from '../i18n';
 
 export default function Settings() {
@@ -49,6 +50,10 @@ export default function Settings() {
           <div className="row between" style={{ padding: '8px 0' }}>
             <div><b>Currency</b><div className="small muted">All club finances and values are in GBP (£) per spec. TS token shop is priced in MMK / USD.</div></div>
             <Badge tone="green">£ GBP</Badge>
+          </div>
+          <div className="row between" style={{ padding: '8px 0', borderTop: '1px dashed var(--border)' }}>
+            <div><b>Add to Home Screen</b><div className="small muted">Install Footy Master as a standalone app — full screen, one tap away.</div></div>
+            <InstallButton />
           </div>
         </Card>
 

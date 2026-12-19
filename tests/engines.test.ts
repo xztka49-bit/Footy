@@ -21,13 +21,17 @@ const seed = getSeed();
 const profile: PlayerProfile = { name: 'Test Striker', nationality: 'England', age: 18, heightCm: 180, weightKg: 75, preferredFoot: 'Right', jerseyNumber: 9, position: 'ST' };
 
 describe('seed data', () => {
-  it('loads 300 source players and builds full leagues', () => {
-    expect(seed.players.filter((p) => !p.generated).length).toBe(300);
-    expect(seed.leagues.length).toBe(5);
+  it('loads the 786 curated source players and builds all 10 leagues', () => {
+    const curated = seed.players.filter((p) => !p.generated);
+    expect(curated.length).toBe(786);
+    expect(seed.leagues.length).toBe(10);
     const byLeague: Record<string, number> = {};
     for (const c of seed.clubs) byLeague[c.leagueId] = (byLeague[c.leagueId] ?? 0) + 1;
-    expect(byLeague).toEqual({ PL: 20, LL: 20, SA: 20, BL: 18, L1: 18 });
-    expect(seed.clubs.length).toBe(96);
+    expect(byLeague).toEqual({ PL: 20, LL: 20, SA: 20, BL: 18, L1: 18, ERE: 18, PRI: 18, CHA: 24, BEL: 16, SUL: 18 });
+    expect(seed.clubs.length).toBe(190);
+    // tier 1 + tier 2 leagues are all present
+    expect(seed.leagues.filter((l) => (l.tier ?? 1) === 1).length).toBe(5);
+    expect(seed.leagues.filter((l) => (l.tier ?? 1) === 2).length).toBe(5);
   });
   it('every club has a goalkeeper and >= 18 players', () => {
     for (const c of seed.clubs) {
@@ -36,7 +40,7 @@ describe('seed data', () => {
       expect(sq.some((p) => p.position === 'GK')).toBe(true);
     }
   });
-  it('all 300 source players have penalties and all 22 abilities', () => {
+  it('all curated source players have penalties and all 22 abilities', () => {
     const src = seed.players.filter((p) => !p.generated);
     expect(src.every((p) => typeof p.abilities.penalties === 'number')).toBe(true);
     expect(src.every((p) => Object.keys(p.abilities).length === 22)).toBe(true);
@@ -283,9 +287,11 @@ describe('new game + day skip', () => {
     const alloc = allocateFor('ST', 80).allocation;
     const save = createSave({ mode: 'career', ownerId: 'u1', seed, clubId: seed.clubs.find((c) => c.name === 'Manchester United')!.id, player: profile, allocation: alloc });
     expect(save.player).toBeDefined();
-    expect(Object.keys(save.npc).length).toBe(seed.players.length);
+    // NPCs are the seed players who have already debuted; the rest wait in the future pool.
+    const futurePool = seed.players.filter((p) => p.debutYear > save.season);
+    expect(Object.keys(save.npc).length).toBe(seed.players.length - futurePool.length);
     expect(save.player!.clubId).toBe(save.manager!.clubId);
-    expect(save.competitions.length).toBe(13); // 5 leagues + 5 domestic cups + UCL + UEL + Super Cup (UECL starts 2021-22)
+    expect(save.competitions.length).toBe(18); // 10 leagues + 5 domestic cups + UCL + UEL + Super Cup (UECL starts 2021-22)
     expect(save.fixtures.length).toBeGreaterThan(1000);
     expect(save.manager!.lineup.length).toBe(11);
     expect(save.player!.freePointAllocation.shooting).toBe(20);

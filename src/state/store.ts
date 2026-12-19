@@ -21,6 +21,8 @@ import { acceptIncomingOffer, acceptOutgoingOffer, counterOffer, buildIncomingOf
 import { applyInterview } from '../core/media';
 import { buildAutoLineup, repairLineup, swapLineup, roleAffinity, type LineupCandidate } from '../core/lineup';
 import { refreshFinance } from '../core/matchday';
+import { coachBonusMult, dealOffersFor, signDeal, stadiumCapacityAt, stadiumUpgradeCostM } from '../core/economy';
+import { COACH_DEFS } from '../core/constants';
 import { promoteYouth } from '../core/season';
 import { acceptCareerOffer, careerClass, careerOverall, rejectCareerOffer, renewCareerContract, renewalTermsFor, refreshCareerClass } from '../core/career';
 import { FORMATIONS } from '../core/constants';
@@ -84,6 +86,14 @@ export interface GameStore {
   counterOfferAction: (offerId: string) => string;
   renew: (playerId: string, wageK: number, lengthYears: number, goalBonusK: number, releaseClauseM: number) => string;
   promoteYouthAction: () => string;
+
+  /* ---- v5: sponsorship / TV deals, coach market, stadium upgrades ---- */
+  /** sign a sponsor or live TV deal offer (offerId from dealOffersFor) */
+  signDealAction: (offerId: string) => string;
+  /** hire a head coach from the coach market (or dismiss with null) */
+  hireCoach: (coachId: string | null) => string;
+  /** upgrade the stadium to the next level (costs from the club balance) */
+  upgradeStadium: () => string;
 
   setFormation: (f: FormationId) => void;
   setLineup: (lineup: string[]) => void;
@@ -271,15 +281,25 @@ export const useGameStore = create<GameStore>((set, get) => {
       else res = skipToSeasonEnd(draft, seed, rng);
       draft.updatedAt = new Date().toISOString();
       // pop the first hard stop trigger for the modal (career offers get their own modal)
-      const priority: Record<string, number> = { agent_offer: 0, career_offer: 0, promotion: 1, transfer_offer: 1, contract: 2, major_injury: 2, interview: 3, window: 4, match_day: 5, season_end: 6 };
+      const priority: Record<string, number> = { agent_offer: 0, career_offer: 0, promotion: 1, transfer_offer: 1, contract: 2, major_injury: 2, interview: 3, window: 4, new_debut: 4, match_day: 5, season_end: 6 };
       const sorted = [...res.stopTriggers].sort((a, b) => (priority[a.kind] ?? 9) - (priority[b.kind] ?? 9));
-      const hard = sorted.find((t) => t.kind !== 'season_end' && t.kind !== 'match_day') ?? sorted[0] ?? null;
+      // the NEW DEBUT trigger lives on the save across season rollover; show it once the season-end modal is closed
+      const hasDebut = draft.stopTriggers.some((t) => t.kind === 'new_debut');
+      const hard = sorted.find((t) => t.kind !== 'season_end' && t.kind !== 'match_day' && t.kind !== 'new_debut') ?? (sorted.some((t) => t.kind === 'season_end') ? sorted.find((t) => t.kind === 'season_end')! : hasDebut ? draft.stopTriggers.find((t) => t.kind === 'new_debut')! : sorted[0]) ?? null;
       set({ save: draft, lastRun: res, activeTrigger: hard, language: draft.settings?.language ?? 'en' });
       get().persist(kind === 'toMatch' || kind === 'nextDay' || res.stopTriggers.length > 0);
       return res;
     },
 
-    setTrigger: (t) => set({ activeTrigger: t }),
+    setTrigger: (t) => {
+      // opening a trigger consumes it from the save's queue (NEW DEBUT / season-end stay until opened once)
+      if (t && get().save) {
+        const draft = clone(get().save!);
+        draft.stopTriggers = draft.stopTriggers.filter((x) => x.id !== t.id);
+        set({ save: draft, activeTrigger: t });
+        get().persist();
+      } else set({ activeTrigger: t });
+    },
     dismissTrigger: () => {
       const cur = get().save;
       const t = get().activeTrigger;
@@ -287,7 +307,10 @@ export const useGameStore = create<GameStore>((set, get) => {
         // season_end trigger stays until the next season begins (already reset) -> just clear
         const draft = clone(cur);
         draft.stopTriggers = draft.stopTriggers.filter((x) => x.id !== t.id);
-        set({ save: draft, activeTrigger: null });
+        // after the season-end report, surface a pending NEW DEBUT trigger (players who debuted this season)
+        const nextDebut = t.kind === 'season_end' ? draft.stopTriggers.find((x) => x.kind === 'new_debut') : undefined;
+        if (nextDebut) draft.stopTriggers = draft.stopTriggers.filter((x) => x.id !== nextDebut.id);
+        set({ save: draft, activeTrigger: nextDebut ?? null });
         get().persist();
       } else set({ activeTrigger: null });
     },
@@ -489,6 +512,62 @@ export const useGameStore = create<GameStore>((set, get) => {
       }, { immediate: true });
     },
 
+    signDealAction: (offerId) => {
+      return mutate((d) => {
+        const seed = seedForSave(d);
+        const club = myClub(seed, d);
+        if (!d.finance || !club) return 'Club finances are only available in club modes.';
+        const offers = dealOffersFor(club, club.leagueId, d.season, d.finance.dealSeason === d.season ? 0 : 0);
+        const offer = offers.find((o) => o.id === offerId);
+        if (!offer) return 'This deal offer has expired.';
+        signDeal(d.finance, offer);
+        d.finance.dealSeason = d.season;
+        return `Signed ${offer.label}: £${offer.valueM.toFixed(1)}m per season (${offer.years}-year deal).`;
+      }, { immediate: true });
+    },
+
+    hireCoach: (coachId) => {
+      return mutate((d) => {
+        const seed = seedForSave(d);
+        const club = myClub(seed, d);
+        if (!d.finance || !d.manager || !club) return 'Coaches can only be hired in club modes.';
+        if (!coachId) {
+          d.manager.coachId = undefined;
+          d.finance.coachId = undefined;
+          d.finance.coachSalaryM = 0;
+          d.finance.coachRating = 0;
+          return 'Head coach dismissed.';
+        }
+        const coach = COACH_DEFS.find((c) => c.id === coachId);
+        if (!coach) return 'Coach not found.';
+        // annual salary is charged upfront as a signing fee for the season
+        const fee = coach.salaryM;
+        if (d.finance.balanceM < fee) return `Not enough funds: ${coach.name} costs £${fee.toFixed(1)}m for the season (balance £${d.finance.balanceM.toFixed(1)}m).`;
+        d.finance.balanceM = round1(d.finance.balanceM - fee);
+        d.manager.coachId = coach.id;
+        d.finance.coachId = coach.id;
+        d.finance.coachSalaryM = coach.salaryM;
+        d.finance.coachRating = coach.rating;
+        return `${coach.name} (rating ${coach.rating}) appointed head coach — team strength bonus +${Math.round((coachBonusMult(coach.rating) - 1) * 100)}%.`;
+      }, { immediate: true });
+    },
+
+    upgradeStadium: () => {
+      return mutate((d) => {
+        const seed = seedForSave(d);
+        const club = myClub(seed, d);
+        if (!d.finance || !club) return 'Stadium upgrades are only available in club modes.';
+        const cost = stadiumUpgradeCostM(d.finance.stadiumLevel);
+        if (cost === null) return 'The stadium is already at its maximum level.';
+        if (d.finance.balanceM < cost) return `Not enough funds: the next stadium level costs £${cost.toFixed(1)}m (balance £${d.finance.balanceM.toFixed(1)}m).`;
+        d.finance.balanceM = round1(d.finance.balanceM - cost);
+        d.finance.stadiumLevel += 1;
+        d.manager!.stadiumInvestmentM = round1((d.manager!.stadiumInvestmentM ?? 0) + cost);
+        const cap = stadiumCapacityAt(club, d.finance.stadiumLevel);
+        return `Stadium upgraded to level ${d.finance.stadiumLevel} — capacity ${cap.toLocaleString()}, ticket prices +${Math.round((d.finance.stadiumLevel - 1) * 12)}%.`;
+      }, { immediate: true });
+    },
+
     setFormation: (f) => {
       mutate((d) => {
         if (!d.manager) return;
@@ -594,7 +673,7 @@ export function careerAsNpc(save: GameSave): NpcState | null {
 
 /** Squad list for the managed club: NPCs + career player (if at the club). */
 export function squadOf(save: GameSave, clubId: string): NpcState[] {
-  const list = Object.values(save.npc).filter((n) => n.clubId === clubId);
+  const list = Object.values(save.npc).filter((n) => n.clubId === clubId && !n.awaySquad);
   const cp = careerAsNpc(save);
   if (cp && cp.clubId === clubId) list.unshift(cp);
   return list;

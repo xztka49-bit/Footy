@@ -12,6 +12,7 @@ import { buildAutoLineup } from './lineup';
 import { generateCustomClub } from './season';
 import { addNews } from './media';
 import { assignAgentForCareer, careerClass, initAcademy, initAgent } from './career';
+import { toFuturePlayer } from './pool';
 
 export interface NewGameOptions {
   mode: GameMode;
@@ -68,9 +69,14 @@ export function createSave(opts: NewGameOptions): GameSave {
   const season = 2002;
   let club = seed.clubs.find((c) => c.id === clubId) ?? seed.clubs[0];
 
-  // NPCs: all seed players become live NPC states
+  // NPCs: seed players who have already debuted become live NPC states; players with a
+  // later debutYear wait in the future pool (hidden until their debut season, v5).
   const npc: Record<string, NpcState> = {};
-  for (const sp of seed.players) npc[sp.id] = npcFromSeed(sp, season, rng);
+  const futurePool = [];
+  for (const sp of seed.players) {
+    if (sp.debutYear > season) futurePool.push(toFuturePlayer(sp));
+    else npc[sp.id] = npcFromSeed(sp, season, rng);
+  }
 
   // Optional custom club (career_club mode): generated squad injected into the club's league
   let customClubDef: ClubDef | undefined;
@@ -87,6 +93,8 @@ export function createSave(opts: NewGameOptions): GameSave {
     const clubs = seed.clubs.filter((c) => c.id !== custom.clubId && c.id !== drop?.id).concat([customDef]);
     const players = drop ? seed.players.map((p) => (p.clubId === drop.id ? { ...p, clubId: custom.clubId, club: customDef.name, leagueId: customDef.leagueId } : p)) : seed.players;
     seed = { ...seed, clubs, players };
+    // re-home the future pool entries of the replaced club too
+    if (drop) for (const f of futurePool) if (f.clubId === drop.id) { f.clubId = custom.clubId; f.leagueId = customDef.leagueId; }
     for (const p of custom.squad) npc[p.id] = p;
     customClubDef = customDef;
     clubId = custom.clubId;
@@ -97,8 +105,8 @@ export function createSave(opts: NewGameOptions): GameSave {
 
   const save: GameSave = {
     id: uid('SAVE'), ownerId, mode, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), schemaVersion: 3,
-    currentDate: '2002-07-01', dayIndex: 0, season, seasonPhase: 'pre_season', currentSeasonIndex: 0,
-    npc, contracts: {}, transfers: [], fixtures, competitions, social: [], news: [], interviews: [],
+    currentDate: '2002-07-01', dayIndex: 0, season, currentYear: season, seasonPhase: 'pre_season', currentSeasonIndex: 0,
+    npc, futurePool, newDebutIds: [], contracts: {}, transfers: [], fixtures, competitions, social: [], news: [], interviews: [],
     skipLog: [], stopTriggers: [], injuries: [], tsTokens: 12, tsShopPurchases: [], achievements: [], history: [],
     settings: { language: 'en', autoStop: true, sound: false }, seededFrom: `seed v${seed.version}`,
     ...(customClubDef ? { customClub: customClubDef, replacedClubId } : {}),
@@ -159,7 +167,7 @@ export function createSave(opts: NewGameOptions): GameSave {
   }
 
   // initial media
-  addNews(save, { category: 'season', title: `2002-03 season kicks off`, body: `${seed.meta.title}. 96 clubs across Europe's top five leagues begin the journey.` });
+  addNews(save, { category: 'season', title: `2002-03 season kicks off`, body: `${seed.meta.title}. ${seed.clubs.length} clubs across ${seed.leagues.length} leagues in two tiers begin the journey; ${futurePool.length} future stars wait for their debut year.` });
   save.social.push({ id: uid('S'), day: 0, kind: 'headline', author: 'European Football Simulator', text: 'Welcome to the 2002-03 season. The road to glory starts now.', likes: 120, tone: 'positive' });
   return save;
 }

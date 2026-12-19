@@ -7,7 +7,7 @@ import { RNG, clamp, round1, uid } from './util';
 import { applyResultToTable, resultFor, simulateMatch, teamStrength } from './match';
 import { FORMATIONS } from './constants';
 import { roleAffinity } from './lineup';
-import { matchTicketRevenueM, awayTicketShareM, recomputeWageBill } from './economy';
+import { matchTicketRevenueM, awayTicketShareM, recomputeWageBill, coachBonusMult, stadiumCapacityAt } from './economy';
 import { addXp, calcOverall, classNameForRating, matchXpFor, npcSeasonGrowth, playerValueM } from './abilities';
 import { leagueTeamsForSeason } from './calendar';
 import { addNews, dailyHeadline, matchHeadline, pushSocial } from './media';
@@ -21,7 +21,8 @@ export interface MatchdayOutcome {
 }
 
 /** Which competition is a fixture in (league id, domestic cup, or European). */
-function isLeagueComp(compId: string): boolean {
+function isLeagueComp(compId: string, seed?: SeedData): boolean {
+  if (seed) return seed.leagues.some((l) => l.id === compId);
   return ['PL', 'LL', 'SA', 'BL', 'L1'].includes(compId);
 }
 
@@ -73,7 +74,10 @@ export function simulateManagedMatch(save: GameSave, seed: SeedData, fixture: Fi
     for (const r of rest) { if (available.length >= 11) break; available.push(r); }
   }
   const oppPlayers = Object.values(save.npc).filter((p) => p.clubId === oppId && !p.injury);
-  const myStrength = teamStrength(myClubId, myClub?.strength ?? 70, save.npc, null, available.map((p) => p.id));
+  const baseStrength = teamStrength(myClubId, myClub?.strength ?? 70, save.npc, null, available.map((p) => p.id));
+  // v5: hired head coach adds a team-strength bonus
+  const coachMult = coachBonusMult(save.finance?.coachRating);
+  const myStrength = coachMult === 1 ? baseStrength : { ...baseStrength, attack: baseStrength.attack * coachMult, midfield: baseStrength.midfield * coachMult, defense: baseStrength.defense * coachMult, overall: baseStrength.overall * coachMult };
   // if career player is in the XI include him in the strength calc
   const oppStrength = teamStrength(oppId, oppClub?.strength ?? 70, save.npc, null, oppPlayers.map((p) => p.id));
   const focusId = save.player && (lineup.includes('CAREER') || available.some((p) => p.id === 'CAREER')) ? 'CAREER' : undefined;
@@ -93,7 +97,7 @@ export function simulateManagedMatch(save: GameSave, seed: SeedData, fixture: Fi
     home: isHome ? { ...youthStrength, attack: youthStrength.attack * mentalMod } : oppStrength,
     away: isHome ? oppStrength : { ...youthStrength, attack: youthStrength.attack * mentalMod },
     homeAdvantage: 1.07,
-    knockout: !isLeagueComp(fixture.competitionId),
+    knockout: !isLeagueComp(fixture.competitionId, seed),
     focusClubId: myClubId,
     focusPlayerId: focusId,
     focusPlayerName: save.player?.profile.name,
@@ -101,7 +105,7 @@ export function simulateManagedMatch(save: GameSave, seed: SeedData, fixture: Fi
     focusPlayerRating: myRating,
     homePlayers: isHome ? available : oppPlayers,
     awayPlayers: isHome ? oppPlayers : available,
-    attendanceBase: isHome ? (myClub?.stadiumCapacity ?? 30000) : (oppClub?.stadiumCapacity ?? 30000),
+    attendanceBase: isHome ? stadiumCapacityAt(myClub ?? { stadiumCapacity: 30000 } as any, save.finance?.stadiumLevel ?? 1) : (oppClub?.stadiumCapacity ?? 30000),
     neutral: fixture.competitionId === 'UEFA_SUPER_CUP' || (fixture.competitionId === 'UCL' && fixture.round >= 14),
     homeName: isHome ? (academy ? `${myClub?.name ?? 'Club'} U19` : (myClub?.name ?? 'Club')) : oppName,
     awayName: isHome ? oppName : (academy ? `${myClub?.name ?? 'Club'} U19` : (myClub?.name ?? 'Club')),
@@ -133,7 +137,7 @@ function simulateBackgroundFixture(save: GameSave, seed: SeedData, fixture: Fixt
   const homePlayers = Object.values(save.npc).filter((p) => p.clubId === fixture.homeId);
   const awayPlayers = Object.values(save.npc).filter((p) => p.clubId === fixture.awayId);
   return simulateMatch(fixture, {
-    home: homeStrength, away: awayStrength, homeAdvantage: 1.07, knockout: !isLeagueComp(fixture.competitionId),
+    home: homeStrength, away: awayStrength, homeAdvantage: 1.07, knockout: !isLeagueComp(fixture.competitionId, seed),
     homePlayers, awayPlayers, attendanceBase: (seed.clubs.find((c) => c.id === fixture.homeId)?.stadiumCapacity ?? 25000),
     neutral: fixture.competitionId === 'UEFA_SUPER_CUP' || (fixture.competitionId === 'UCL' && fixture.round >= 14),
     homeName: syntheticName(seed, fixture.homeId), awayName: syntheticName(seed, fixture.awayId),
@@ -225,7 +229,7 @@ export function simulateMatchday(save: GameSave, seed: SeedData, rng: RNG): Matc
     // skip fixtures with TBD / cup minnows not in the seed: resolve them with a quick synthetic result
     if (!isRealClub(seed, f.homeId) || !isRealClub(seed, f.awayId)) {
       const hg = rng.int(0, 3); const ag = rng.int(0, 3);
-      const isLeagueComp = ['PL', 'LL', 'SA', 'BL', 'L1'].includes(f.competitionId) || seed.leagues.some((l) => l.id === f.competitionId);
+      const isLeagueComp = seed.leagues.some((l) => l.id === f.competitionId);
       const res: MatchResult = { fixtureId: f.id, competitionId: f.competitionId, homeId: f.homeId, awayId: f.awayId, homeGoals: hg, awayGoals: ag, events: [], attendance: 8000, narrative: `${syntheticName(seed, f.homeId)} ${hg}-${ag} ${syntheticName(seed, f.awayId)}` };
       // knockout ties must produce a winner on penalties
       if (!isLeagueComp && hg === ag) {

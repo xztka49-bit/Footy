@@ -7,6 +7,7 @@ import { seedForSave } from '../core/seed';
 import { useGameStore, clubNameOf, myClub } from '../state/store';
 import { t } from '../i18n';
 import { Badge, Crest, Modal, cls } from './common';
+import { InstallButton } from './InstallGuide';
 import Dashboard from './Dashboard';
 import Squad from './Squad';
 import Lineup from './Lineup';
@@ -118,6 +119,7 @@ export default function GameShell() {
             <Badge tone={status.configured ? 'green' : 'amber'} dot>{status.configured ? 'Cloud' : 'Local'}</Badge>
             <span className="tiny muted">{saving ? 'Saving…' : 'Saved'}</span>
           </div>
+          <InstallButton />
           <button className="btn sm ghost" onClick={() => { exitToMenu(); nav('/'); }}>← Main menu</button>
         </div>
       </aside>

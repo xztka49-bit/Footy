@@ -47,7 +47,7 @@ export default function Transfers() {
   const history = save.transfers.filter((t) => t.status !== 'pending').slice(0, 20);
 
   const market = useMemo(() => {
-    const list = Object.values(save.npc).filter((n) => n.clubId !== myId && !n.generated)
+    const list = Object.values(save.npc).filter((n) => n.clubId !== myId && !n.generated && !n.awaySquad)
       .filter((n) => pos === 'ALL' || n.position === pos)
       .filter((n) => leagueFilter === 'ALL' || n.leagueId === leagueFilter)
       .filter((n) => n.rating >= minRating && n.age <= maxAge)
@@ -243,7 +243,7 @@ export default function Transfers() {
                 {['ALL', 'GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST', 'CF', 'SS'].map((p) => <option key={p} value={p}>{p === 'ALL' ? 'All positions' : p}</option>)}
               </select>
               <select className="select" style={{ width: 150 }} value={leagueFilter} onChange={(e) => setLeagueFilter(e.target.value)}>
-                <option value="ALL">All leagues</option>{seed.leagues.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                <option value="ALL">All leagues</option>{seed.leagues.map((l) => <option key={l.id} value={l.id}>{l.tier === 2 ? 'Tier 2 · ' : ''}{l.name}</option>)}
               </select>
               <label className="row small muted" style={{ gap: 6 }}>Min OVR <input className="input" type="number" style={{ width: 70 }} value={minRating} min={50} max={99} onChange={(e) => setMinRating(+e.target.value || 0)} /></label>
               <label className="row small muted" style={{ gap: 6 }}>Max age <input className="input" type="number" style={{ width: 66 }} value={maxAge} min={16} max={45} onChange={(e) => setMaxAge(+e.target.value || 45)} /></label>
@@ -260,7 +260,7 @@ export default function Transfers() {
                   const fee = transferFeeM(n, 72, !!c?.isTopClub);
                   return (
                     <tr key={n.id}>
-                      <td><b>{n.name}</b> <span className="tiny muted">{n.class}</span></td>
+                      <td><b>{n.name}</b> {n.isNewDebut && <Badge tone="amber">NEW DEBUT</Badge>} <span className="tiny muted">{n.class}</span></td>
                       <td><span className="row" style={{ gap: 6 }}><Crest club={c} size={20} /><span className="ellipsis" style={{ maxWidth: 110 }}>{c?.name}</span></span></td>
                       <td className="num"><Ovr rating={n.rating} seed={seed} /></td>
                       <td className="num">{n.age}</td><td><span className="pos">{n.position}</span></td>

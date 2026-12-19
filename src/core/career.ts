@@ -148,7 +148,8 @@ export function generateCareerOffers(save: GameSave, seed: SeedData, rng: RNG, r
   const myClub = seed.clubs.find((c) => c.id === myClubId);
   const myLeague = myClub?.leagueId ?? p.leagueId;
   // clubs interested: stronger than the current club for good players; the elite for legends
-  const pool = seed.clubs.filter((c) => c.id !== myClubId && !c.isGenerated && c.leagueId.length <= 3);
+  // v5: interested clubs are curated clubs from the two-tier 10-league pyramid (tier-2 sides can buy too)
+  const pool = seed.clubs.filter((c) => c.id !== myClubId && !c.isGenerated && seed.leagues.some((l) => l.id === c.leagueId));
   const candidates = pool
     .map((c) => ({ c, score: c.strength + (c.isTopClub ? 8 : 0) + rng.int(-6, 6) }))
     .filter(({ c }) => {

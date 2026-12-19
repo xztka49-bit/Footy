@@ -9,7 +9,7 @@
 import type { GameSave, LeagueTableRow, NpcState, SeedData, SkipLogEntry, StopTrigger, TransferOffer } from './types';
 import { RNG, clamp, round1, uid, fmtDateShort, dayIndexToDate, dateToIso, SEASON_DAYS } from './util';
 import { applyNpcGrowth, calcOverall, playerValueM, trainingTick, addXp, wageKFor } from './abilities';
-import { dailyRunningCostM, dailyWageCostM, recomputeWageBill } from './economy';
+import { dailyCommercialIncomeM, dailyRunningCostM, dailyWageCostM, recomputeWageBill } from './economy';
 import { isTransferWindow, isWindowDeadline, nextFixtureDay, fixturesOnDay } from './calendar';
 import { simulateMatchday } from './matchday';
 import { addNews, dailyHeadline, dailySocial, makeInterview } from './media';
@@ -126,13 +126,17 @@ export function tickDay(save: GameSave, seed: SeedData, rng: RNG, opts?: { allow
 
   // ---- club finances daily tick ----
   if (save.finance && save.manager) {
-    const club = seed.clubs.find((c) => c.id === save.manager!.clubId);
+    const club = seed.clubs.find((c) => c.id === save.manager!.clubId) ?? (save.customClub && save.customClub.id === save.manager.clubId ? save.customClub : undefined);
     if (club) {
       const wage = dailyWageCostM(save.finance);
       const cost = dailyRunningCostM(club, save.finance);
-      save.finance.balanceM = round1(save.finance.balanceM - wage - cost);
+      // v5: sponsor, live TV and market income accrue daily
+      const inc = dailyCommercialIncomeM(save.finance, club);
+      save.finance.balanceM = round1(save.finance.balanceM - wage - cost + inc.sponsorM + inc.tvLiveM + inc.marketM);
+      save.finance.sponsorRevenueM = round1((save.finance.sponsorRevenueM ?? 0) + inc.sponsorM);
+      save.finance.tvLiveRevenueM = round1((save.finance.tvLiveRevenueM ?? 0) + inc.tvLiveM);
+      save.finance.marketRevenueM = round1((save.finance.marketRevenueM ?? 0) + inc.marketM);
     }
-    // NPC squad: contract wage follows rating drift slowly
   }
 
   // ---- NPC daily tick (light): form drift + injury recovery ----
@@ -178,7 +182,7 @@ export function tickDay(save: GameSave, seed: SeedData, rng: RNG, opts?: { allow
 
   // ---- NPC weekly growth checkpoint (spec §3) ----
   if (day % 30 === 0) {
-    const young = Object.values(save.npc).filter((n) => n.age <= 21 && !n.injury);
+    const young = Object.values(save.npc).filter((n) => n.age <= 21 && !n.injury && !n.awaySquad);
     for (let i = 0; i < 6 && young.length; i++) {
       const n = young[rng.int(0, young.length - 1)];
       if (n.rating < n.potential && rng.chance(0.5)) {
