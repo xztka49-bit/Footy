@@ -1,0 +1,114 @@
+rules_version = '2';
+
+// ============================================================================
+// European Football Simulator 2002-2026 - Firestore Security Rules
+// ----------------------------------------------------------------------------
+//  * Seed / reference data (leagues, clubs, players, skills, agents, economy,
+//    meta) is readable by any signed-in user and ONLY writable by an admin
+//    (custom claim `seedAdmin == true`, or the Admin SDK / emulator which
+//    bypasses rules). This means the browser seeder only works for admins;
+//    everybody else uses `npm run seed:firestore` (Admin SDK).
+//  * Player-owned data (saves, dayLogs, interviews, transfers) is scoped to
+//    its owner: a user can only read / create / update / delete documents
+//    where ownerId == request.auth.uid.
+//  * Everything else is denied by default.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSeedAdmin() {
+      return isSignedIn() && request.auth.token.seedAdmin == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && ownerId == request.auth.uid;
+    }
+
+    // ---- seed / reference collections (read: signed-in, write: admin only) ----
+    match /meta/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSeedAdmin();
+    }
+    match /leagues/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSeedAdmin();
+    }
+    match /clubs/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSeedAdmin();
+    }
+    match /players/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSeedAdmin();
+    }
+    match /skills/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSeedAdmin();
+    }
+    match /agents/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSeedAdmin();
+    }
+    match /economy/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSeedAdmin();
+    }
+
+    // ---- saves (owner-scoped) ----
+    match /saves/{saveId} {
+      allow read: if isSignedIn() && isOwner(resource.data.ownerId);
+      allow create: if isSignedIn()
+        && isOwner(request.resource.data.ownerId)
+        && request.resource.data.id == saveId
+        && request.resource.data.schemaVersion is number;
+      allow update: if isSignedIn()
+        && isOwner(resource.data.ownerId)
+        && isOwner(request.resource.data.ownerId)
+        && request.resource.data.id == saveId
+        && request.resource.data.schemaVersion == resource.data.schemaVersion;
+      allow delete: if isSignedIn() && isOwner(resource.data.ownerId);
+    }
+
+    // ---- day-skip logs (owner-scoped; doc id = saveId_entryId) ----
+    match /dayLogs/{logId} {
+      allow read: if isSignedIn() && isOwner(resource.data.ownerId);
+      allow create: if isSignedIn()
+        && isOwner(request.resource.data.ownerId)
+        && logId.matches('.*_.*');
+      allow update: if isSignedIn()
+        && isOwner(resource.data.ownerId)
+        && isOwner(request.resource.data.ownerId);
+      allow delete: if isSignedIn() && isOwner(resource.data.ownerId);
+    }
+
+    // ---- media interviews (owner-scoped) ----
+    match /interviews/{docId} {
+      allow read: if isSignedIn() && isOwner(resource.data.ownerId);
+      allow create: if isSignedIn() && isOwner(request.resource.data.ownerId);
+      allow update: if isSignedIn()
+        && isOwner(resource.data.ownerId)
+        && isOwner(request.resource.data.ownerId);
+      allow delete: if isSignedIn() && isOwner(resource.data.ownerId);
+    }
+
+    // ---- transfer offers archive (owner-scoped) ----
+    match /transfers/{docId} {
+      allow read: if isSignedIn() && isOwner(resource.data.ownerId);
+      allow create: if isSignedIn() && isOwner(request.resource.data.ownerId);
+      allow update: if isSignedIn()
+        && isOwner(resource.data.ownerId)
+        && isOwner(request.resource.data.ownerId);
+      allow delete: if isSignedIn() && isOwner(resource.data.ownerId);
+    }
+
+    // ---- default deny ----
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+functions/lib/
+functions/node_modules/
+.vite/
+coverage/
